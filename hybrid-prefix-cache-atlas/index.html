@@ -961,12 +961,13 @@
       <div class="badge-row">
         <span class="pill full">vLLM v1 (commit 130bbe3e)</span>
         <span class="pill linear">SGLang (commit 3d4f0658)</span>
+        <span class="pill tomb">Jenga (arXiv:2503.18292)</span>
         <span class="pill swa">8× NVIDIA H800 · AgentX 256K Trace</span>
         <span class="pill">Qwen3.8-27B (GDN+Full) &amp; Gemma-4-26B-A4B (SWA+Full)</span>
       </div>
       <h1>Hybrid Prefix Cache Atlas：异构注意力前缀缓存图解与实证</h1>
       <p class="hero-sub">
-        本交互式图解基于 2026 年 12 月最新 <b>vLLM v1</b> 与 <b>SGLang</b> 源码核验，以及我们在 8×H800 上跑完的 <b>12 组白盒诊断实验 + 61 请求严格配对复现</b>。你可以交互式切换各类现有缓存方案的物理/逻辑视图、单步演练“僵尸 Full KV 死亡螺旋”、点击前缀树节点查看跨 Cache 耦合影响，并探索全部实测数据。
+        本交互式图解基于 2026 年 12 月最新 <b>vLLM v1</b> 与 <b>SGLang</b> 源码核验、<b>Jenga</b> 两级异构内存管理论文对照，以及我们在 8×H800 上跑完的 <b>12 组白盒诊断实验 + 61 请求严格配对复现</b>。你可以交互式切换各类现有缓存方案的物理/逻辑视图、单步演练“僵尸 Full KV 死亡螺旋”、点击前缀树节点查看跨 Cache 耦合影响，并探索全部实测数据。
       </p>
 
       <div class="kpi-grid">
@@ -1097,8 +1098,8 @@
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 01 · Architecture &amp; Source Audit</div>
-          <h2>现有推理引擎的 6 种混合缓存管理方式全景图</h2>
-          <p class="sec-desc">点击下方不同方案，实时切换查看其<strong>物理显存布局</strong>、<strong>逻辑淘汰机制</strong>、<strong>源码级实现路径</strong>以及我们在实验和源码中定位出的<strong>结构性瓶颈</strong>。</p>
+          <h2>现有学术方案与推理引擎的 7 种混合缓存管理方式全景图</h2>
+          <p class="sec-desc">点击下方不同方案，实时切换查看其<strong>物理显存布局</strong>、<strong>逻辑淘汰机制</strong>、<strong>论文/源码级实现路径</strong>以及定位出的<strong>结构性瓶颈</strong>。</p>
         </div>
       </div>
 
@@ -1389,6 +1390,114 @@
             <!-- Bottom summary -->
             <rect x="16" y="288" width="648" height="32" rx="8" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
             <text x="340" y="308" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--zombie)">实测结果：Gemma-4 S1 命中率仅 25.9%（TTFT P90 192s）；Qwen3.8 G1-L2 TTFT P90 达 158s</text>
+          </svg>
+        `
+      },
+      {
+        id: 'jenga',
+        short: 'Jenga 两级 LCM',
+        dot: '#d97706',
+        badge: 'LCM 两级页表 · 三接口前缀缓存',
+        badgeClass: 'tomb',
+        title: 'Jenga（LCM 两级分配器 + page-layer 布局 + 三接口前缀缓存）',
+        phys: '提出两级内存分配器：底层按各层小页尺寸的最小公倍数（LCM）划分全局 Large Page（如 LCM(256, 384)=768B；Jamba 最大 84×），各层定制分配器再切分为 Small Page；将物理布局由 layer-page 翻转为 page-layer，使每个小页连续且零 CUDA Kernel 改动，并配合 Request-Aware 绑定抑制大页内部碎片（Ministral KV 浪费率由 38.2% 降至 0.04%）。',
+        logic: '抽象 LayerSupportsPrefixCache 三接口：① update_last_access() 对同请求跨层赋统一时间戳（SWA 只更新滑窗内 token，窗外优先淘汰）；② set_prefix_length() 在同时间戳下按前缀长度对齐尾端淘汰；③ get_possible_prefix() 求各层合法命中前缀交集（Mamba 固定每 512 token 存一次）。大页按内部小页 max 时间戳 LRU 回收，按 5 步优先级分配（本请求空小页 → 空大页 → 驱逐大页 → 借空小页 → 兜底驱逐本类型小页）。',
+        scope: 'SWA / Mamba / VLM 视觉缓存 / 投机解码多模型（论文原型基于 vLLM v0.6.3/0.6.4，~4,000 行 Python，均提速 1.80×；注：vLLM v1 后来未沿用两级 LCM 大页，改回调整 block_size 对齐单页大小）。',
+        code: ['arXiv:2503.18292 (§4 LCM Allocator + page-layer)', '§5.1-5.3 LayerSupportsPrefixCache (3 APIs)', '§5.4 5-Step LCM Page Table Eviction'],
+        flaws: [
+          '单类型大页 + Step 5 兜底仍遗留僵尸 Full KV：每个 Large Page 仅切分给单一层类型；当 Aux 吃紧触发 Step 3（驱逐某大页）或 Step 5（驱逐本类型小页）时，不会级联回收失去可达性的配对 Full KV 小页。',
+          '时间戳对齐未建模极端字节不对称：§5.1 以“每大页 1 小页”简化模型推导均衡淘汰，未将 10×（SWA）或 2,349×（Mamba）的显存占用代价 ΔB 引入跨层比价。',
+          'Mamba 仅做固定 512 步长且缺乏前缀树拓扑感知：不感知前缀树分叉点与扇出（fan-out），无法区分高复用枢纽与一次性叶子（论文亦明确留待结合 Marconi 等算法改进）。',
+          '前缀缓存评测负载偏“整篇文档末尾多问”（arXiv-QA）：共享前缀均位于文章尾部，提前删窗外 SWA 总能受益；但在多轮 Agent 中段频繁分叉场景下，提前删窗外 SWA 与跨层不对称淘汰耦合会被放大。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="diagRedJenga" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="#ef4444"/>
+                <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
+              </pattern>
+            </defs>
+
+            <!-- Top-left: Two-level LCM + page-layer -->
+            <text x="16" y="20" font-size="11.5" font-weight="700" fill="var(--text-muted)">§4 两级 LCM 分配器 + page-layer 连续布局</text>
+            <rect x="16" y="28" width="322" height="128" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
+
+            <!-- Large Pages -->
+            <rect x="26" y="38" width="102" height="26" rx="6" fill="var(--swa)" />
+            <text x="77" y="55" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Large P0 (768)</text>
+            <rect x="134" y="38" width="102" height="26" rx="6" fill="var(--full)" />
+            <text x="185" y="55" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Large P1 (768)</text>
+            <rect x="242" y="38" width="86" height="26" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-dasharray="4 3"/>
+            <text x="285" y="55" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-muted)">Free P2</text>
+
+            <!-- Small pages under P0 (3 x 256) -->
+            <rect x="26" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
+            <text x="42" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
+            <rect x="61" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
+            <text x="77" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
+            <rect x="96" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
+            <text x="112" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
+
+            <!-- Small pages under P1 (2 x 384) -->
+            <rect x="134" y="72" width="49" height="24" rx="4" fill="var(--full-soft)" stroke="var(--full)" stroke-width="1.3"/>
+            <text x="158.5" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--full)">384</text>
+            <rect x="187" y="72" width="49" height="24" rx="4" fill="var(--full-soft)" stroke="var(--full)" stroke-width="1.3"/>
+            <text x="211.5" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--full)">384</text>
+
+            <!-- Request-aware tag -->
+            <rect x="242" y="72" width="86" height="24" rx="4" fill="var(--good-soft)" stroke="var(--good)"/>
+            <text x="285" y="88" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--good)">Req-Aware 绑定</text>
+
+            <!-- page-layer summary inside box -->
+            <rect x="26" y="104" width="302" height="44" rx="6" fill="var(--surface)" stroke="var(--border)"/>
+            <text x="36" y="121" font-size="10.5" font-weight="700" fill="var(--text)">page-layer：先分页再分层 · 零 CUDA Kernel 改动</text>
+            <text x="36" y="139" font-size="10.5" fill="var(--text-secondary)" class="mono">ptr + page_size_exec + pageid_exec → 复用 Kernel</text>
+
+            <!-- Top-right: Prefix-Subset Evictor 3 APIs + 5 steps -->
+            <text x="350" y="20" font-size="11.5" font-weight="700" fill="var(--text-muted)">§5 Prefix-Subset Evictor（三接口 + 5 步回收）</text>
+            <rect x="350" y="28" width="314" height="128" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5"/>
+
+            <rect x="360" y="38" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+            <text x="368" y="53" font-size="10.5" font-weight="700" fill="var(--full)" class="mono">update_last_access()</text>
+            <text x="506" y="53" font-size="10.5" fill="var(--text-secondary)">统一时间 · SWA 跳窗外</text>
+
+            <rect x="360" y="64" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+            <text x="368" y="79" font-size="10.5" font-weight="700" fill="var(--linear)" class="mono">set_prefix_length()</text>
+            <text x="506" y="79" font-size="10.5" fill="var(--text-secondary)">同时间按长度对齐淘汰</text>
+
+            <rect x="360" y="90" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
+            <text x="368" y="105" font-size="10.5" font-weight="700" fill="var(--swa)" class="mono">get_possible_prefix()</text>
+            <text x="506" y="105" font-size="10.5" fill="var(--text-secondary)">各层合法前缀求交集</text>
+
+            <rect x="360" y="118" width="294" height="28" rx="5" fill="var(--bg-subtle)" stroke="var(--tomb)"/>
+            <text x="507" y="136" text-anchor="middle" font-size="10" font-weight="700" fill="var(--tomb)">§5.4: 本Req空小页→空大页→LRU大页→借小页→兜底小页</text>
+
+            <!-- Middle: Single-type Large Page slab coupling gap -->
+            <text x="16" y="175" font-size="11.5" font-weight="700" fill="var(--text-muted)">跨层盲区：每个 LCM 大页只切给单一层类型，驱逐 Aux 大页/小页时不级联清理配对 Full KV</text>
+            <rect x="16" y="184" width="648" height="54" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+
+            <rect x="22" y="190" width="182" height="42" rx="7" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.6" stroke-dasharray="5 3"/>
+            <text x="113" y="208" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--tomb)">Aux 大页 (SWA/Mamba)</text>
+            <text x="113" y="224" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Step 3 / Step 5 触发驱逐</text>
+
+            <path d="M 208 211 L 264 211" stroke="var(--zombie)" stroke-width="2" stroke-dasharray="4 2"/>
+            <polygon points="268,211 260,206 260,216" fill="var(--zombie)"/>
+            <text x="236" y="203" text-anchor="middle" font-size="10" font-weight="700" fill="var(--zombie)">✗ 不联动</text>
+
+            <rect x="272" y="190" width="188" height="42" rx="7" fill="url(#diagRedJenga)" stroke="var(--zombie)" stroke-width="1.5"/>
+            <rect x="284" y="199" width="164" height="24" rx="5" fill="rgba(15,23,42,0.78)"/>
+            <text x="366" y="215" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">滞留 Full 大页 → 僵尸 KV</text>
+
+            <rect x="468" y="190" width="190" height="42" rx="7" fill="var(--full)"/>
+            <text x="563" y="208" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">有效 Full 大页</text>
+            <text x="563" y="224" text-anchor="middle" font-size="10.5" fill="#dbeafe">无 ΔB 比价 · 无树扇出感知</text>
+
+            <!-- Bottom comparison summary -->
+            <rect x="16" y="250" width="648" height="68" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb)"/>
+            <text x="30" y="272" font-size="12.5" font-weight="700" fill="var(--tomb)">定位对照：Jenga 攻克了异构物理碎片（浪费 38.2% → 0.04%，均提速 1.80×），但逻辑耦合仍留盲区</text>
+            <text x="30" y="292" font-size="11.5" fill="var(--text)">1. 大页单类型切分 + 纯时间戳无 ΔB 权重 → 面对 10×/2,349× 极端体积不对称与中段分叉仍遗留僵尸且缺扇出保护。</text>
+            <text x="30" y="309" font-size="11.5" fill="var(--text)">2. 生产版 vLLM v1 后来弃用两级 LCM 大页，改回调整 block_size 对齐单页大小（即 Jenga §4.4 所评 MAX 路线）。</text>
           </svg>
         `
       },
@@ -1727,7 +1836,7 @@
       }
     ];
 
-    let activeSchemeId = SCHEMES[2].id; // Default to SGLang Unified LRU (most striking contrast!)
+    let activeSchemeId = 'sglang_unified_lru'; // Default to SGLang Unified LRU (most striking contrast!)
 
     function renderSchemeTabs() {
       const wrap = document.getElementById('schemeTabs');
@@ -3032,7 +3141,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
       } else {
         card.innerHTML = `
           <div class="chart-controls">
-            <div style="font-size:13px;font-weight:700;">现有方案核心能力横向对照矩阵（基于 vLLM v1 与 SGLang 2026-12 源码核验）</div>
+            <div style="font-size:13px;font-weight:700;">现有方案核心能力横向对照矩阵（基于 Jenga 论文与 vLLM v1 / SGLang 2026-12 源码核验）</div>
             <span class="pill full">物理层已趋统一 · 逻辑耦合淘汰全面空白</span>
           </div>
           <div class="data-table-wrap" style="border-top:none;">
@@ -3059,6 +3168,16 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <td style="text-align:center;" class="matrix-cell-part">△ 静态</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 静态</td>
                   <td style="text-align:left;">85–90% Aux 闲置浪费，Full 饥饿致 TTFT P90 翻倍（158–192s）</td>
+                </tr>
+                <tr>
+                  <td>Jenga (LCM 两级页表 + 三接口前缀缓存)</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ LCM 两级页</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 仅时间戳</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 单类型大页</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 固定 512 步</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 偏尾端复用</td>
+                  <td style="text-align:left;">零 Kernel 改动将碎片降至 0.04%（均提速 1.80×）；但无 ΔB 比价与级联清僵尸，Mamba 固定步长且缺中段分叉感知</td>
                 </tr>
                 <tr>
                   <td>vLLM v1 (BlockPool + Global LRU)</td>
