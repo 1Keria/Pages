@@ -1225,6 +1225,59 @@
     .attn-kv-list span:first-child { color: var(--text-muted); flex-shrink: 0; }
     .attn-kv-list b { text-align: right; color: var(--text); }
 
+    .attn-formula {
+      margin: 10px 0 8px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--attn-color, var(--full));
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .attn-formula .f-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--attn-color, var(--full));
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .attn-formula .f-eq {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .attn-formula .f-ex {
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    .attn-formula .f-ex b { color: var(--text); }
+    .attn-symbol-note {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      line-height: 1.5;
+    }
+
     .bg-probe-bar {
       display: flex;
       flex-wrap: wrap;
@@ -1375,6 +1428,14 @@
             </div>
             <h4><span style="color:var(--full);">① Full Attention（全局注意力）</span><span class="pill full" style="font-size:11px;padding:2px 8px;">O(N) 线性增长</span></h4>
             <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">逐 token 保存每一层的 Key / Value 向量，历史上下文越长占显存越多，但具有完美的<strong>任意前缀可切片性</strong>。</p>
+            <div class="attn-formula">
+              <div class="f-title"><span>Cache 大小计算公式（单卡）</span><span class="mono">随 N 线性增长</span></div>
+              <div class="f-eq">M<sub>Full</sub>(N) = N × L<sub>full</sub> × 2 × (H<sub>kv</sub> / TP) × d<sub>head</sub> × bytes</div>
+              <div class="f-ex">
+                <b>Qwen3.8 (TP=2, BF16)：</b>16L×2×(4/2)×256d×2B = <b>32 KiB/tok</b>（128K = <b>4.00 GiB/卡</b>）<br/>
+                <b>Gemma-4 (TP=2, BF16)：</b>5L×2×(2/2)×512d×2B = <b>10 KiB/tok</b>（128K = <b>1.25 GiB/卡</b>）
+              </div>
+            </div>
             <ul class="attn-kv-list">
               <li><span>缓存对象</span><b>逐 token (K, V) 块阵列</b></li>
               <li><span>单卡单 token 体积</span><b class="mono">10 KiB (Gemma-4) / 32 KiB (Qwen3.8)</b></li>
@@ -1390,6 +1451,14 @@
             </div>
             <h4><span style="color:var(--swa);">② Sliding Window（SWA 滑窗）</span><span class="pill swa" style="font-size:11px;padding:2px 8px;">O(W) 局部窗口</span></h4>
             <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">只关注最近 <i>W</i> 个 token（如 <code>W=1024</code>），滑出窗口的旧 token 可释放；但层数占比高达 5:1，<strong>单 token 极其昂贵</strong>。</p>
+            <div class="attn-formula">
+              <div class="f-title"><span>Cache 大小计算公式（单卡）</span><span class="mono">单窗 W · 多窗累加</span></div>
+              <div class="f-eq">M<sub>SWA</sub> = N<sub>kept</sub> × L<sub>swa</sub> × 2 × (H<sub>kv</sub> / TP) × d<sub>head</sub> × bytes</div>
+              <div class="f-ex">
+                稳态仅留尾窗时 <code>N<sub>kept</sub> = min(N, W)</code>；每多留 1 个分叉窗再加 <code>W</code>。<br/>
+                <b>Gemma-4 (W=1024, TP=2)：</b>25L×2×(8/2)×256d×2B = <b>100 KiB/tok (10×)</b> → 1 尾窗 = <b>100 MiB</b>，8K chunk = <b>800 MiB</b>
+              </div>
+            </div>
             <ul class="attn-kv-list">
               <li><span>缓存对象</span><b>连续 W 长度的 (K, V) 滑窗</b></li>
               <li><span>单卡单 token 体积</span><b class="mono" style="color:var(--swa);">100 KiB/tok（Full 的 10×！）</b></li>
@@ -1405,6 +1474,13 @@
             </div>
             <h4><span style="color:var(--linear);">③ Linear / GDN / Mamba（递推状态）</span><span class="pill linear" style="font-size:11px;padding:2px 8px;">O(K) 状态快照</span></h4>
             <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">用递推公式 <code>S_t = f(S_{t-1}, x_t)</code> 将全部历史压成固定尺寸状态矩阵，推理本身 O(1)，但<strong>Prefix Cache 需存 K 个历史快照</strong>。</p>
+            <div class="attn-formula">
+              <div class="f-title"><span>Cache 大小计算公式（单卡）</span><span class="mono">与 N 无关 · 按快照数 K 线性</span></div>
+              <div class="f-eq">M<sub>Lin</sub>(K) = K × L<sub>lin</sub> × [ (H<sub>v</sub>/TP)·d<sub>k</sub>·d<sub>v</sub>·bytes<sub>s</sub> + (D<sub>conv</sub>/TP)·(k−1)·bytes<sub>c</sub> ]</div>
+              <div class="f-ex">
+                <b>Qwen3.8 (48L, TP=2)：</b>FP32 状态 <code>(48/2)×128×128×4B</code> (98.1%) + BF16 Conv <code>5120×3×2B</code> (1.9%) × 48L = <b>73.41 MiB/槽</b>（<code>K=16</code> 密集槽 = <b>1.15 GiB/卡</b>）
+              </div>
+            </div>
             <ul class="attn-kv-list">
               <li><span>缓存对象</span><b>FP32 状态矩阵 + Conv Buffer 槽</b></li>
               <li><span>单卡单槽体积</span><b class="mono" style="color:var(--linear);">73.41 MiB/槽（= 2,349 Full tok）</b></li>
@@ -1412,6 +1488,11 @@
               <li><span>弱点</span><b>存太少→Fork清零；存太多→+28.7%显存税</b></li>
             </ul>
           </div>
+        </div>
+
+        <div class="attn-symbol-note">
+          <span><b>公式符号说明：</b><code>L</code> 为该类注意力层数，<code>2</code> 为 K/V 两份张量，<code>H<sub>kv</sub>/H<sub>v</sub></code> 为 KV 或线性值头数，<code>d</code> 为头维度，<code>TP</code> 为张量并行卡数，<code>bytes</code> 为精度字节数（BF16=2B，FP32=4B），<code>N</code> 为序列长度，<code>W</code> 为滑窗宽度，<code>K</code> 为保留的线性状态快照数。</span>
+          <a href="#sec-memory" style="font-weight:700;color:var(--full);text-decoration:none;white-space:nowrap;">去「3. 显存不对称拆解」调参试算 →</a>
         </div>
       </div>
 
