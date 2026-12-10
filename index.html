@@ -829,6 +829,103 @@
     }
     .svg-tooltip.show { opacity: 1; }
 
+    /* Section 0: Background Attention & Cache Anatomy */
+    .bg-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+      gap: 18px;
+      align-items: stretch;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 980px) { .bg-grid { grid-template-columns: 1fr; } }
+
+    .bg-anatomy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    @media (max-width: 860px) { .bg-anatomy-grid { grid-template-columns: 1fr; } }
+
+    .attn-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      border-top: 3px solid var(--attn-color, var(--full));
+    }
+    .attn-card h4 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .attn-kv-list {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .attn-kv-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .attn-kv-list li:last-child { border-bottom: none; }
+    .attn-kv-list span:first-child { color: var(--text-muted); flex-shrink: 0; }
+    .attn-kv-list b { text-align: right; color: var(--text); }
+
+    .bg-probe-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 12px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .bg-verdict-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+    @media (max-width: 720px) { .bg-verdict-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .toggle-chip {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .toggle-chip:hover { border-color: var(--text-muted); color: var(--text); }
+    .toggle-chip.active {
+      background: var(--full);
+      border-color: var(--full);
+      color: #fff;
+    }
+    .toggle-chip.danger-active {
+      background: var(--zombie);
+      border-color: var(--zombie);
+      color: #fff;
+    }
+
     @keyframes pulseZombie {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.72; }
@@ -845,6 +942,7 @@
         <span>HybridCache · 机制全景与实证洞察</span>
       </div>
       <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-bg">0. 背景与异构缓存</a>
         <a href="#sec-schemes">1. 现有方案全景</a>
         <a href="#sec-simulator">2. 交互机制实验室</a>
         <a href="#sec-memory">3. 显存不对称拆解</a>
@@ -891,6 +989,105 @@
           <div class="kpi-val num" style="color:var(--tomb);">10.7%–14.7%</div>
           <div class="kpi-label">稀疏 <code>level=2</code> 的 Fork 重算浪费</div>
           <div class="kpi-desc">Qwen3.8 默认 <code>level=2</code> 不存 Prompt-End，子代理分叉或剥离 <code>&lt;think&gt;</code> 时单次最多清零 <b>203,058</b> 个已命中 Full KV tokens。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 0: Background Visual Primer (Hybrid Layers + 3 Attention Caches) -->
+    <section id="sec-bg">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 00 · Background &amp; Cache Anatomy</div>
+          <h2>背景图解：什么是混合注意力？三种注意力的缓存到底长什么样？</h2>
+          <p class="sec-desc">在进入现有推理引擎的淘汰方案前，先用两张交互示意图直观理解 <strong>Hybrid 模型的异构层堆叠</strong> 以及 <strong>Full / SWA / Linear 三种注意力缓存的形态与复用前提</strong>——这也是后续所有跨池错位与僵尸 KV 现象的物理起点。</p>
+        </div>
+      </div>
+
+      <div class="bg-grid">
+        <!-- Left: Hybrid Model Layer Stack -->
+        <div class="card card-pad" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <strong style="font-size:14.5px;">图 A · 现代大模型的异构层堆叠结构</strong>
+              <span id="bgArchBadge" class="pill linear">3:1 交替</span>
+            </div>
+            <div class="tab-strip" id="bgModelTabs" style="margin-bottom:12px;"></div>
+            <div id="bgLayerStackSvg"></div>
+          </div>
+          <div class="info-box" id="bgModelNote" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- Right: Interactive 3-Track Cache Anatomy & Reuse Probe -->
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="bg-probe-bar">
+            <div style="min-width:210px;flex:1;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+                <span><b>图 B · 三种注意力缓存形态与复用边界</b>（已缓存 128K 序列）</span>
+                <span class="mono" style="color:var(--full);font-weight:700;">下轮分叉/续写 L = <span id="bgLVal">96K</span></span>
+              </div>
+              <input type="range" id="bgLSlider" min="8" max="128" step="8" value="96" />
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;" id="bgPresetBtns">
+              <button class="toggle-chip" data-bgpreset="tail" type="button">末尾续写 128K</button>
+              <button class="toggle-chip active" data-bgpreset="fork96" type="button">Prompt-End 分叉 96K</button>
+              <button class="toggle-chip" data-bgpreset="swa_evict" type="button">SWA 尾窗被淘汰</button>
+            </div>
+          </div>
+
+          <div style="padding:12px 16px 6px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="color:var(--text-muted);font-weight:600;">Linear 检查点密度：</span>
+                <button class="toggle-chip active" data-linmode="l2" type="button">稀疏 (L2: 仅128K)</button>
+                <button class="toggle-chip" data-linmode="mid" type="button">关键点 (32K/96K/128K)</button>
+                <button class="toggle-chip" data-linmode="l3" type="button">密集 (L3: 每16K)</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="color:var(--text-muted);font-weight:600;">SWA 窗口状态：</span>
+                <button class="toggle-chip active" id="bgSwaTailBtn" type="button">128K 尾窗完好</button>
+                <button class="toggle-chip" id="bgSwaMidBtn" type="button">+96K 分支窗</button>
+              </div>
+            </div>
+            <div id="bgCacheAnatomySvg"></div>
+          </div>
+
+          <div class="bg-verdict-strip" id="bgVerdictStrip"></div>
+        </div>
+      </div>
+
+      <!-- 3-Column Cheat Sheet -->
+      <div class="bg-anatomy-grid">
+        <div class="attn-card" style="--attn-color: var(--full);">
+          <h4><span style="color:var(--full);">① Full Attention（全局注意力）</span><span class="pill full" style="font-size:11px;padding:2px 8px;">O(N) 线性增长</span></h4>
+          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">逐 token 保存每一层的 Key / Value 向量，历史上下文越长占显存越多，但具有完美的<strong>任意前缀可切片性</strong>。</p>
+          <ul class="attn-kv-list">
+            <li><span>缓存对象</span><b>逐 token (K, V) 块阵列</b></li>
+            <li><span>单卡单 token 体积</span><b class="mono">10 KiB (Gemma-4) / 32 KiB (Qwen3.8)</b></li>
+            <li><span>位置 L 复用前提</span><b>0..L 的 KV 块存在即可</b></li>
+            <li><span>弱点</span><b>独立存在无意义，必须配齐 Aux</b></li>
+          </ul>
+        </div>
+
+        <div class="attn-card" style="--attn-color: var(--swa);">
+          <h4><span style="color:var(--swa);">② Sliding Window（SWA 滑窗）</span><span class="pill swa" style="font-size:11px;padding:2px 8px;">O(W) 局部窗口</span></h4>
+          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">只关注最近 <i>W</i> 个 token（如 <code>W=1024</code>），滑出窗口的旧 token 可释放；但层数占比高达 5:1，<strong>单 token 极其昂贵</strong>。</p>
+          <ul class="attn-kv-list">
+            <li><span>缓存对象</span><b>连续 W 长度的 (K, V) 滑窗</b></li>
+            <li><span>单卡单 token 体积</span><b class="mono" style="color:var(--swa);">100 KiB/tok（Full 的 10×！）</b></li>
+            <li><span>位置 L 复用前提</span><b>[L−W, L] 必须连续完整无缺口</b></li>
+            <li><span>弱点</span><b>尾窗一丢整链变僵尸；中段冗余极烧显存</b></li>
+          </ul>
+        </div>
+
+        <div class="attn-card" style="--attn-color: var(--linear);">
+          <h4><span style="color:var(--linear);">③ Linear / GDN / Mamba（递推状态）</span><span class="pill linear" style="font-size:11px;padding:2px 8px;">O(K) 状态快照</span></h4>
+          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">用递推公式 <code>S_t = f(S_{t-1}, x_t)</code> 将全部历史压成固定尺寸状态矩阵，推理本身 O(1)，但<strong>Prefix Cache 需存 K 个历史快照</strong>。</p>
+          <ul class="attn-kv-list">
+            <li><span>缓存对象</span><b>FP32 状态矩阵 + Conv Buffer 槽</b></li>
+            <li><span>单卡单槽体积</span><b class="mono" style="color:var(--linear);">73.41 MiB/槽（= 2,349 Full tok）</b></li>
+            <li><span>位置 L 复用前提</span><b>存在 ≤L 的检查点（单向不可回滚）</b></li>
+            <li><span>弱点</span><b>存太少→Fork清零；存太多→+28.7%显存税</b></li>
+          </ul>
         </div>
       </div>
     </section>
@@ -2930,7 +3127,351 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
       }
     }
 
+    // =========================================================================
+    // 0.5 Background Visual Primer (Hybrid Layers + 3 Attention Cache Anatomy)
+    // =========================================================================
+    const BG_MODELS = [
+      {
+        id: 'qwen38',
+        label: 'Qwen3.8-27B (GDN+Full)',
+        dot: '#7c3aed',
+        badge: '3:1 交替 · 64 层',
+        badgeCls: 'linear',
+        totalLayers: 64,
+        pattern: ['L', 'L', 'L', 'F'],
+        repeats: 16,
+        auxName: 'Linear / GDN (48层 · 75%)',
+        fullName: 'Full GQA (16层 · 25%)',
+        auxColor: 'var(--linear)',
+        note: '<b>Qwen3.8-27B（实际 config.json）：</b>每 3 层 Gated DeltaNet 线性注意力后接 1 层 Full Attention，共重复 16 组（48×GDN + 16×Full）。推理时只需 16 层维护 O(N) KV，但 48 层 GDN 状态单槽高达 <b>73.41 MiB/卡（= 2,349 Full tok）</b>且不可逆推。'
+      },
+      {
+        id: 'gemma4',
+        label: 'Gemma-4-26B (SWA+Full)',
+        dot: '#0d9488',
+        badge: '5:1 交替 · 30 层',
+        badgeCls: 'swa',
+        totalLayers: 30,
+        pattern: ['S', 'S', 'S', 'S', 'S', 'F'],
+        repeats: 5,
+        auxName: 'SWA W=1024 (25层 · 83%)',
+        fullName: 'Full Global (5层 · 17%)',
+        auxColor: 'var(--swa)',
+        note: '<b>Gemma-4-26B-A4B-it（实际 config.json）：</b>每 5 层局部滑窗（W=1024，8 KV heads）后接 1 层全局 Full（2 KV heads），共 5 组（25×SWA + 5×Full）。虽然稳态只保 1024 窗，但 <b>单 token SWA 占用是 Full 的 10 倍</b>（100 vs 10 KiB/tok）！'
+      },
+      {
+        id: 'pure',
+        label: '纯 Transformer (对照)',
+        dot: '#2563eb',
+        badge: '全 Full · 单一池',
+        badgeCls: 'full',
+        totalLayers: 32,
+        pattern: ['F', 'F', 'F', 'F'],
+        repeats: 8,
+        auxName: '无异构辅助层 (0%)',
+        fullName: 'Full Attention (100%)',
+        auxColor: 'var(--full)',
+        note: '<b>传统纯 Transformer（如 Qwen3 / Llama-3）：</b>所有层均质，只需管理单一 Full KV 池，前缀 0..L 只要在显存中即可任意位置无损切片复用——<b>不存在跨 Cache 可达性耦合或僵尸 KV 问题</b>。'
+      }
+    ];
+
+    let bgActiveModel = 'qwen38';
+    let bgState = {
+      L: 96,             // next turn match/fork position in K tokens (8..128)
+      linMode: 'l2',     // 'l2' | 'mid' | 'l3'
+      swaTailAlive: true,
+      swaMidWindow: false
+    };
+
+    function renderBgModelTabs() {
+      const wrap = document.getElementById('bgModelTabs');
+      wrap.innerHTML = BG_MODELS.map(m => `
+        <button class="tab-btn ${m.id === bgActiveModel ? 'active' : ''}" data-bgm="${m.id}" type="button" style="padding:6px 10px;font-size:12px;">
+          <span class="tab-dot" style="background:${m.dot}"></span>${m.label}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          bgActiveModel = b.dataset.bgm;
+          renderBgModelTabs();
+          renderBgLayerStack();
+        });
+      });
+    }
+
+    function renderBgLayerStack() {
+      const m = BG_MODELS.find(x => x.id === bgActiveModel);
+      const badge = document.getElementById('bgArchBadge');
+      badge.textContent = m.badge;
+      badge.className = 'pill ' + m.badgeCls;
+      document.getElementById('bgModelNote').innerHTML = `<p style="font-size:12.5px;">${m.note}</p>`;
+
+      // Build visual block diagram of layers (2 rows of repeating units + magnified single block)
+      const cols = m.pattern.length;
+      const cellW = Math.floor(420 / cols) - 6;
+      const unitBlocks = m.pattern.map((t, i) => {
+        const x = 18 + i * (cellW + 6);
+        const fill = t === 'F' ? 'var(--full)' : (t === 'L' ? 'var(--linear)' : 'var(--swa)');
+        const lbl = t === 'F' ? 'Full' : (t === 'L' ? 'GDN' : 'SWA');
+        const sub = t === 'F' ? 'O(N) KV' : (t === 'L' ? 'O(1) State' : 'W=1024');
+        return `
+          <rect x="${x}" y="42" width="${cellW}" height="52" rx="7" fill="${fill}"/>
+          <text x="${x + cellW/2}" y="64" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${lbl}</text>
+          <text x="${x + cellW/2}" y="82" text-anchor="middle" font-size="10" fill="rgba(255,255,255,0.88)">${sub}</text>
+        `;
+      }).join('');
+
+      // Full-depth mini strips for all layers
+      const total = m.totalLayers;
+      const stripW = 434;
+      const gap = 2;
+      const barW = (stripW - (total - 1) * gap) / total;
+      let allStrips = '';
+      for (let i = 0; i < total; i++) {
+        const t = m.pattern[i % m.pattern.length];
+        const fill = t === 'F' ? 'var(--full)' : (t === 'L' ? 'var(--linear)' : 'var(--swa)');
+        allStrips += `<rect x="${18 + i * (barW + gap)}" y="148" width="${Math.max(2, barW)}" height="32" rx="2" fill="${fill}"/>`;
+      }
+
+      // Memory target boxes below
+      const poolRow = m.id === 'pure'
+        ? `
+          <rect x="18" y="216" width="434" height="50" rx="8" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
+          <text x="235" y="238" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--full)">单一均质 Full KV Cache Pool（所有 32 层同构）</text>
+          <text x="235" y="256" text-anchor="middle" font-size="11" fill="var(--text-secondary)">任意前缀 0..L 独立自洽，无异构池协调与僵尸 KV 问题</text>
+        `
+        : `
+          <rect x="18" y="216" width="206" height="54" rx="8" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
+          <text x="121" y="238" text-anchor="middle" font-size="12" font-weight="800" fill="var(--full)">${m.fullName}</text>
+          <text x="121" y="257" text-anchor="middle" font-size="11" fill="var(--text-secondary)">写入主池：逐 token O(N) KV</text>
+
+          <rect x="246" y="216" width="206" height="54" rx="8" fill="${m.id==='qwen38'?'var(--linear-soft)':'var(--swa-soft)'}" stroke="${m.id==='qwen38'?'var(--linear-border)':'var(--swa-border)'}" stroke-width="1.5"/>
+          <text x="349" y="238" text-anchor="middle" font-size="12" font-weight="800" fill="${m.auxColor}">${m.auxName}</text>
+          <text x="349" y="257" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${m.id==='qwen38'?'写入状态池：FP32 递推快照槽':'写入滑窗池：连续 W=1024 窗'}</text>
+
+          <path d="M 121 182 L 121 212" stroke="var(--full)" stroke-width="2" stroke-dasharray="3 2"/>
+          <path d="M 349 182 L 349 212" stroke="${m.auxColor}" stroke-width="2" stroke-dasharray="3 2"/>
+        `;
+
+      document.getElementById('bgLayerStackSvg').innerHTML = `
+        <svg viewBox="0 0 470 282" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+          <text x="18" y="22" font-size="11.5" font-weight="700" fill="var(--text-muted)">单个重复单元（× ${m.repeats} 组 = ${m.totalLayers} 层）：</text>
+          <rect x="10" y="30" width="450" height="76" rx="10" fill="var(--bg-subtle)" stroke="var(--border)"/>
+          ${unitBlocks}
+          <text x="18" y="136" font-size="11.5" font-weight="700" fill="var(--text-muted)">完整 ${m.totalLayers} 层沿深度展开（Layer 0 → Layer ${m.totalLayers - 1}）：</text>
+          ${allStrips}
+          <text x="18" y="204" font-size="11.5" font-weight="700" fill="var(--text-muted)">推理时写入 HBM 的异构缓存对象：</text>
+          ${poolRow}
+        </svg>
+      `;
+    }
+
+    function renderBgCacheAnatomy() {
+      const L = bgState.L; // 8..128
+      document.getElementById('bgLVal').textContent = L + 'K';
+
+      // Linear checkpoints in K tokens
+      let linCkpts = [128];
+      if (bgState.linMode === 'mid') linCkpts = [32, 96, 128];
+      else if (bgState.linMode === 'l3') linCkpts = [16, 32, 48, 64, 80, 96, 112, 128];
+
+      // Effective Linear hit = largest checkpoint <= L, else 0
+      const linValid = linCkpts.filter(p => p <= L);
+      const linEff = linValid.length ? Math.max(...linValid) : 0;
+
+      // Effective SWA hit:
+      // Cached SWA windows exist at: [120..128] (representing tail window W=1024 visually scaled) if swaTailAlive,
+      // and at [88..96] if swaMidWindow.
+      // Notice: if L == 128 and swaTailAlive -> hit 128K; if L == 96 and swaMidWindow -> hit 96K;
+      // otherwise we must fall back to the latest position <= L that has a complete W window (or 0!).
+      const swaAnchors = [];
+      if (bgState.swaMidWindow) swaAnchors.push(96);
+      if (bgState.swaTailAlive) swaAnchors.push(128);
+      const swaValid = swaAnchors.filter(p => p <= L);
+      const swaEff = swaValid.length ? Math.max(...swaValid) : 0;
+
+      // Coordinates for 0..128K timeline
+      const x0 = 112, x1 = 598;
+      const span = x1 - x0;
+      const px = k => x0 + (k / 128) * span;
+      const xL = px(L);
+
+      // Build Track 1: Full KV (0..128K)
+      const fullCells = [];
+      for (let k = 0; k < 128; k += 8) {
+        const cx = px(k);
+        const cw = (8 / 128) * span - 2;
+        const inPrefix = k < L;
+        fullCells.push(`<rect x="${cx}" y="38" width="${cw}" height="28" rx="4" fill="${inPrefix ? 'var(--full)' : 'var(--full-soft)'}" stroke="var(--full-border)" stroke-width="1"/>`);
+      }
+
+      // Build Track 2: SWA (0..128K)
+      // Draw released gray slots + retained W windows (visual width ~10K so clearly visible)
+      const swaWinVisW = (10 / 128) * span;
+      const swaTailBox = bgState.swaTailAlive
+        ? `<rect x="${px(128) - swaWinVisW}" y="114" width="${swaWinVisW}" height="28" rx="5" fill="var(--swa)" stroke="var(--swa)" stroke-width="1.5"/>
+           <text x="${px(128) - swaWinVisW/2}" y="132" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">W窗</text>`
+        : `<rect x="${px(128) - swaWinVisW}" y="114" width="${swaWinVisW}" height="28" rx="5" fill="var(--tomb-soft)" stroke="var(--zombie)" stroke-width="1.8" stroke-dasharray="4 2"/>
+           <text x="${px(128) - swaWinVisW/2}" y="132" text-anchor="middle" font-size="10" font-weight="800" fill="var(--zombie)">🪦已删</text>`;
+      const swaMidBox = bgState.swaMidWindow
+        ? `<rect x="${px(96) - swaWinVisW}" y="114" width="${swaWinVisW}" height="28" rx="5" fill="var(--swa)" stroke="var(--swa)" stroke-width="1.5"/>
+           <text x="${px(96) - swaWinVisW/2}" y="132" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">W窗</text>`
+        : '';
+      // Highlight wasted Full gap for SWA if swaEff < L
+      const swaGapSvg = swaEff < L
+        ? `<rect x="${px(swaEff)}" y="118" width="${Math.max(0, xL - px(swaEff))}" height="20" rx="3" fill="url(#bgZombieHatch)" stroke="var(--zombie)" stroke-width="1.2"/>
+           <text x="${(px(swaEff) + xL)/2}" y="132" text-anchor="middle" font-size="10" font-weight="700" fill="var(--zombie)">${L - swaEff >= 24 ? '缺连续W窗 → 不可复用 (' + (L - swaEff) + 'K)' : '缺窗'}</text>`
+        : '';
+
+      // Build Track 3: Linear / GDN State (0..128K)
+      const linCkptSvg = linCkpts.map(p => {
+        const cx = px(p);
+        const isHit = p === linEff && linEff > 0;
+        const isAhead = p > L;
+        const fill = isHit ? 'var(--good)' : (isAhead ? 'var(--linear-soft)' : 'var(--linear)');
+        const stroke = isHit ? 'var(--good)' : 'var(--linear)';
+        const fg = isAhead ? 'var(--linear)' : '#fff';
+        return `
+          <rect x="${cx - 14}" y="190" width="28" height="28" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <text x="${cx}" y="208" text-anchor="middle" font-size="9.5" font-weight="800" fill="${fg}">S</text>
+          ${isAhead && p === 128 ? `<text x="${cx}" y="232" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--zombie)">不能倒推!</text>` : ''}
+        `;
+      }).join('');
+
+      const linGapSvg = linEff < L
+        ? `<rect x="${px(linEff)}" y="194" width="${Math.max(0, xL - px(linEff))}" height="20" rx="3" fill="url(#bgZombieHatch)" stroke="var(--zombie)" stroke-width="1.2"/>
+           <text x="${(px(linEff) + xL)/2}" y="208" text-anchor="middle" font-size="10" font-weight="700" fill="var(--zombie)">${L - linEff >= 24 ? '无≤L检查点 → 必须重算 ' + (L - linEff) + 'K' : '重算'}</text>`
+        : '';
+
+      // Axis ticks
+      const ticks = [0, 32, 64, 96, 128].map(k => `
+        <line x1="${px(k)}" y1="244" x2="${px(k)}" y2="250" stroke="var(--border-strong)"/>
+        <text x="${px(k)}" y="264" text-anchor="middle" font-size="10.5" fill="var(--text-muted)" class="mono">${k}K</text>
+      `).join('');
+
+      document.getElementById('bgCacheAnatomySvg').innerHTML = `
+        <svg viewBox="0 0 626 274" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="bgZombieHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="8" height="8" fill="var(--zombie-soft)"/>
+              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--zombie-border)" stroke-width="2.5"/>
+            </pattern>
+            <marker id="linArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--linear)"/>
+            </marker>
+          </defs>
+
+          <!-- Track 1: Full -->
+          <text x="6" y="49" font-size="12" font-weight="800" fill="var(--full)">Full KV</text>
+          <text x="6" y="65" font-size="10.5" fill="var(--text-muted)">O(N) 任意切片</text>
+          ${fullCells.join('')}
+          <text x="${x0 + 4}" y="31" font-size="10.5" font-weight="600" fill="var(--full)">✓ Full 命中 0..${L}K（${L}K tokens 全部在显存）</text>
+
+          <!-- Track 2: SWA -->
+          <text x="6" y="125" font-size="12" font-weight="800" fill="var(--swa)">SWA 滑窗</text>
+          <text x="6" y="141" font-size="10.5" fill="var(--text-muted)">需 [L-W, L] 连续</text>
+          <rect x="${x0}" y="114" width="${span}" height="28" rx="5" fill="var(--bg-subtle)" stroke="var(--border)" stroke-dasharray="4 3"/>
+          <text x="${x0 + 10}" y="132" font-size="10" fill="var(--text-muted)">窗外旧 SWA KV 已释放（省显存）</text>
+          ${swaGapSvg}
+          ${swaMidBox}
+          ${swaTailBox}
+          <text x="${x0 + 4}" y="107" font-size="10.5" font-weight="600" fill="${swaEff === L ? 'var(--good)' : 'var(--zombie)'}">
+            ${swaEff === L ? '✓ SWA 存在完整 [L-W, L] 窗口 → 可直接从 ' + L + 'K 续算' : '✗ SWA 缺失 L 处连续窗口 → 有效命中截断为 ' + swaEff + 'K（浪费 ' + (L - swaEff) + 'K Full KV）'}
+          </text>
+
+          <!-- Track 3: Linear / GDN -->
+          <text x="6" y="201" font-size="12" font-weight="800" fill="var(--linear)">Linear/GDN</text>
+          <text x="6" y="217" font-size="10.5" fill="var(--text-muted)">单向不可回滚</text>
+          <line x1="${x0}" y1="204" x2="${x1 - 16}" y2="204" stroke="var(--linear-border)" stroke-width="2.5" marker-end="url(#linArrow)"/>
+          ${linGapSvg}
+          ${linCkptSvg}
+          <text x="${x0 + 4}" y="183" font-size="10.5" font-weight="600" fill="${linEff === L ? 'var(--good)' : 'var(--zombie)'}">
+            ${linEff === L ? '✓ 恰好命中检查点 S_' + L + 'K → 可直接从 ' + L + 'K 续算' : '✗ 最近 ≤L 的检查点在 ' + linEff + 'K → 有效命中截断为 ' + linEff + 'K（必须重算 ' + (L - linEff) + 'K）'}
+          </text>
+
+          <!-- Vertical Cursor Line at L -->
+          <line x1="${xL}" y1="16" x2="${xL}" y2="246" stroke="var(--text)" stroke-width="2" stroke-dasharray="5 3"/>
+          <rect x="${Math.min(x1 - 48, Math.max(x0, xL - 36))}" y="2" width="72" height="18" rx="5" fill="var(--text)"/>
+          <text x="${Math.min(x1 - 12, Math.max(x0 + 36, xL))}" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bg)" class="mono">L = ${L}K</text>
+
+          <!-- Axis -->
+          <line x1="${x0}" y1="244" x2="${x1}" y2="244" stroke="var(--border-strong)"/>
+          ${ticks}
+        </svg>
+      `;
+
+      // Update button states
+      document.querySelectorAll('[data-linmode]').forEach(b => {
+        b.classList.toggle('active', b.dataset.linmode === bgState.linMode);
+      });
+      const tailBtn = document.getElementById('bgSwaTailBtn');
+      tailBtn.textContent = bgState.swaTailAlive ? '128K 尾窗完好' : '128K 尾窗已删 🪦';
+      tailBtn.className = 'toggle-chip ' + (bgState.swaTailAlive ? 'active' : 'danger-active');
+      const midBtn = document.getElementById('bgSwaMidBtn');
+      midBtn.className = 'toggle-chip ' + (bgState.swaMidWindow ? 'active' : '');
+
+      // Verdict strip
+      const wastedSwa = L - swaEff;
+      const wastedLin = L - linEff;
+      document.getElementById('bgVerdictStrip').innerHTML = `
+        <div class="mini-m" style="background:var(--surface);">
+          <div class="lbl">Full KV 理论命中</div>
+          <div class="val num" style="color:var(--full);">${L}K tok</div>
+        </div>
+        <div class="mini-m" style="background:var(--surface);">
+          <div class="lbl">Full+SWA 整模型有效命中</div>
+          <div class="val num" style="color:${wastedSwa > 0 ? 'var(--zombie)' : 'var(--good)'};">${swaEff}K ${wastedSwa > 0 ? '(损 ' + wastedSwa + 'K)' : '✓'}</div>
+        </div>
+        <div class="mini-m" style="background:var(--surface);">
+          <div class="lbl">Full+Linear 整模型有效命中</div>
+          <div class="val num" style="color:${wastedLin > 0 ? 'var(--zombie)' : 'var(--good)'};">${linEff}K ${wastedLin > 0 ? '(损 ' + wastedLin + 'K)' : '✓'}</div>
+        </div>
+        <div class="mini-m" style="background:var(--surface);">
+          <div class="lbl">核心木桶短板法则</div>
+          <div class="val mono" style="font-size:13px;color:var(--text);">Hit = min(Full, Aux)</div>
+        </div>
+      `;
+    }
+
+    document.getElementById('bgLSlider').addEventListener('input', e => {
+      bgState.L = Number(e.target.value);
+      document.querySelectorAll('[data-bgpreset]').forEach(b => b.classList.remove('active'));
+      renderBgCacheAnatomy();
+    });
+    document.querySelectorAll('[data-linmode]').forEach(b => {
+      b.addEventListener('click', () => {
+        bgState.linMode = b.dataset.linmode;
+        renderBgCacheAnatomy();
+      });
+    });
+    document.getElementById('bgSwaTailBtn').addEventListener('click', () => {
+      bgState.swaTailAlive = !bgState.swaTailAlive;
+      renderBgCacheAnatomy();
+    });
+    document.getElementById('bgSwaMidBtn').addEventListener('click', () => {
+      bgState.swaMidWindow = !bgState.swaMidWindow;
+      renderBgCacheAnatomy();
+    });
+    document.querySelectorAll('[data-bgpreset]').forEach(b => {
+      b.addEventListener('click', () => {
+        const p = b.dataset.bgpreset;
+        document.querySelectorAll('[data-bgpreset]').forEach(x => x.classList.toggle('active', x === b));
+        if (p === 'tail') {
+          bgState = { L: 128, linMode: 'l2', swaTailAlive: true, swaMidWindow: false };
+        } else if (p === 'fork96') {
+          bgState = { L: 96, linMode: 'l2', swaTailAlive: true, swaMidWindow: false };
+        } else if (p === 'swa_evict') {
+          bgState = { L: 128, linMode: 'l3', swaTailAlive: false, swaMidWindow: false };
+        }
+        document.getElementById('bgLSlider').value = bgState.L;
+        renderBgCacheAnatomy();
+      });
+    });
+
     // Initial Boot
+    renderBgModelTabs();
+    renderBgLayerStack();
+    renderBgCacheAnatomy();
     renderSchemeTabs();
     renderActiveScheme();
     renderScenarioTabs();
