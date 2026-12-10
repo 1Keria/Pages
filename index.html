@@ -1,0 +1,2946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HybridCache · 异构注意力前缀缓存机制全景与实证洞察</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --bg-subtle: #f1f5f9;
+      --surface: #ffffff;
+      --surface-elevated: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --full: #2563eb;
+      --full-soft: #dbeafe;
+      --full-border: #93c5fd;
+      --linear: #7c3aed;
+      --linear-soft: #ede9fe;
+      --linear-border: #c4b5fd;
+      --swa: #0d9488;
+      --swa-soft: #ccfbf1;
+      --swa-border: #5eead4;
+      --zombie: #dc2626;
+      --zombie-soft: #fee2e2;
+      --zombie-border: #fca5a5;
+      --tomb: #d97706;
+      --tomb-soft: #fef3c7;
+      --tomb-border: #fcd34d;
+      --good: #059669;
+      --good-soft: #d1fae5;
+      --grid-line: rgba(148, 163, 184, 0.16);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+      --radius-sm: 9px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Inter, system-ui, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-subtle: #111827;
+      --surface: #131c31;
+      --surface-elevated: #18233c;
+      --border: #24324d;
+      --border-strong: #33466b;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --full: #60a5fa;
+      --full-soft: rgba(59, 130, 246, 0.18);
+      --full-border: rgba(96, 165, 250, 0.45);
+      --linear: #a78bfa;
+      --linear-soft: rgba(139, 92, 246, 0.18);
+      --linear-border: rgba(167, 139, 250, 0.45);
+      --swa: #2dd4bf;
+      --swa-soft: rgba(20, 184, 166, 0.18);
+      --swa-border: rgba(45, 212, 191, 0.45);
+      --zombie: #f87171;
+      --zombie-soft: rgba(239, 68, 68, 0.18);
+      --zombie-border: rgba(248, 113, 113, 0.5);
+      --tomb: #fbbf24;
+      --tomb-soft: rgba(245, 158, 11, 0.18);
+      --tomb-border: rgba(251, 191, 36, 0.45);
+      --good: #34d399;
+      --good-soft: rgba(16, 185, 129, 0.18);
+      --grid-line: rgba(148, 163, 184, 0.1);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 30px -8px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--full), var(--linear), var(--swa));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--text-secondary);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover {
+      background: var(--bg-subtle);
+      color: var(--text);
+    }
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .theme-btn:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+
+    /* Container */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 24px 0 32px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+    .pill.full { background: var(--full-soft); border-color: var(--full-border); color: var(--full); }
+    .pill.linear { background: var(--linear-soft); border-color: var(--linear-border); color: var(--linear); }
+    .pill.swa { background: var(--swa-soft); border-color: var(--swa-border); color: var(--swa); }
+    .pill.zombie { background: var(--zombie-soft); border-color: var(--zombie-border); color: var(--zombie); }
+    .pill.tomb { background: var(--tomb-soft); border-color: var(--tomb-border); color: var(--tomb); }
+    .pill.good { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 45%, transparent); color: var(--good); }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3.2vw, 34px);
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      max-width: 880px;
+      color: var(--text-secondary);
+      font-size: 15px;
+      margin: 0 0 22px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 960px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: var(--accent-bar, var(--full));
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 4px;
+    }
+    .kpi-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .kpi-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Section Headings */
+    section {
+      margin-bottom: 52px;
+      scroll-margin-top: 68px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .sec-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--full);
+      margin-bottom: 4px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.015em;
+    }
+    .sec-desc {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      margin: 4px 0 0;
+      max-width: 820px;
+    }
+
+    /* Cards & Panels */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .card-pad { padding: 20px; }
+
+    /* Tabs / Segmented Controls */
+    .tab-strip {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tab-btn:hover { border-color: var(--border-strong); color: var(--text); }
+    .tab-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+    .tab-dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    }
+
+    /* Section 1: Architecture Grid */
+    .arch-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) { .arch-layout { grid-template-columns: 1fr; } }
+
+    .diagram-stage {
+      background:
+        radial-gradient(circle at 1px 1px, var(--grid-line) 1px, transparent 0) 0 0 / 20px 20px,
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 430px;
+    }
+    .diagram-stage svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .info-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .info-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .info-box h4 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .info-box p, .info-box ul {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .info-box ul { padding-left: 18px; }
+    .info-box li { margin-bottom: 4px; }
+    .info-box.danger {
+      background: var(--zombie-soft);
+      border-color: var(--zombie-border);
+    }
+    .info-box.danger h4 { color: var(--zombie); }
+    .info-box.danger p, .info-box.danger li { color: var(--text); }
+
+    .code-ref {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    /* Section 2: Live Interactive Simulator */
+    .sim-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--text-muted); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--full);
+      border-color: var(--full);
+      color: #fff;
+    }
+    .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .sim-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 0;
+    }
+    @media (max-width: 980px) { .sim-body { grid-template-columns: 1fr; } }
+
+    .sim-canvas-wrap {
+      padding: 18px;
+      border-right: 1px solid var(--border);
+      background:
+        radial-gradient(circle at 1px 1px, var(--grid-line) 1px, transparent 0) 0 0 / 20px 20px,
+        var(--surface);
+    }
+    @media (max-width: 980px) { .sim-canvas-wrap { border-right: none; border-bottom: 1px solid var(--border); } }
+
+    .sim-side {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step-timeline {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .step-pill {
+      flex: 1;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--border);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .step-pill.done { background: var(--full); }
+    .step-pill.active { background: var(--zombie); }
+    .step-pill.good-active { background: var(--good); }
+
+    .step-narration {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+    }
+    .step-narration .step-title {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .step-narration p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* HBM Bar */
+    .hbm-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+      background: var(--surface);
+    }
+    .hbm-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .hbm-bar {
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      display: flex;
+      position: relative;
+    }
+    .hbm-seg {
+      height: 100%;
+      transition: width 0.45s cubic-bezier(.22,1,.36,1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .hbm-seg.aux-linear { background: var(--linear); }
+    .hbm-seg.aux-swa { background: var(--swa); }
+    .hbm-seg.full-live { background: var(--full); }
+    .hbm-seg.full-zombie {
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--zombie),
+        var(--zombie) 6px,
+        color-mix(in srgb, var(--zombie) 72%, #000) 6px,
+        color-mix(in srgb, var(--zombie) 72%, #000) 12px
+      );
+    }
+    .hbm-seg.free { background: transparent; color: var(--text-muted); }
+    .hbm-divider {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 3px;
+      background: var(--text);
+      z-index: 5;
+      pointer-events: none;
+    }
+    .hbm-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      margin-top: 9px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch {
+      width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex-shrink: 0;
+    }
+    .swatch.zombie-pat {
+      background: repeating-linear-gradient(-45deg, var(--zombie), var(--zombie) 3px, #991b1b 3px, #991b1b 6px);
+    }
+
+    .mini-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .mini-m {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+    .mini-m .lbl { font-size: 11px; color: var(--text-muted); }
+    .mini-m .val { font-size: 16px; font-weight: 800; margin-top: 2px; }
+
+    /* Interactive Tree Node Styling */
+    .tree-node-g { cursor: pointer; transition: opacity 0.2s; }
+    .tree-node-g:hover .node-box { stroke-width: 2.6; filter: drop-shadow(0 3px 8px rgba(0,0,0,0.12)); }
+    .whatif-panel {
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: color-mix(in srgb, var(--linear-soft) 35%, var(--surface));
+      font-size: 12.5px;
+    }
+    .whatif-panel .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    /* Section 3: Memory Asymmetry Calculator */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 18px;
+    }
+    @media (max-width: 920px) { .calc-grid { grid-template-columns: 1fr; } }
+
+    .slider-group { margin-bottom: 16px; }
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--full);
+      cursor: pointer;
+    }
+    .ratio-visual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) { .ratio-visual { grid-template-columns: 1fr; } }
+    .unit-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      background: var(--bg-subtle);
+    }
+    .unit-big { font-size: 24px; font-weight: 800; line-height: 1.2; margin: 4px 0; }
+
+    .formula-box {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      color: var(--text);
+      overflow-x: auto;
+      line-height: 1.65;
+    }
+
+    /* Section 4: Insights */
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 860px) { .insight-grid { grid-template-columns: 1fr; } }
+
+    .insight-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s, transform 0.2s;
+      cursor: pointer;
+    }
+    .insight-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+    .insight-card.expanded {
+      border-color: var(--full);
+      box-shadow: var(--shadow-md);
+    }
+    .insight-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .insight-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .insight-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 0 6px;
+      line-height: 1.35;
+    }
+    .insight-lead {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin: 0 0 12px;
+    }
+    .insight-evidence {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .insight-detail {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .coupling-banner {
+      margin-top: 18px;
+      border: 1px solid var(--full-border);
+      background: linear-gradient(135deg, var(--full-soft), var(--linear-soft) 55%, var(--swa-soft));
+      border-radius: var(--radius);
+      padding: 18px 22px;
+    }
+    .coupling-cols {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 800px) { .coupling-cols { grid-template-columns: 1fr; } }
+    .coupling-item {
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .coupling-item h5 { margin: 0 0 4px; font-size: 13.5px; }
+    .coupling-item p { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+
+    /* Section 5: Data Dashboard */
+    .chart-wrap {
+      padding: 18px 20px;
+      overflow-x: auto;
+    }
+    .chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+    .data-table-wrap {
+      overflow-x: auto;
+      border-top: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; }
+    th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    tr:hover td { background: color-mix(in srgb, var(--bg-subtle) 65%, transparent); }
+    .hl-bad { color: var(--zombie); font-weight: 700; }
+    .hl-good { color: var(--good); font-weight: 700; }
+    .hl-warn { color: var(--tomb); font-weight: 700; }
+
+    .paired-box {
+      margin: 16px 20px 20px;
+      border: 1px solid var(--swa-border);
+      background: color-mix(in srgb, var(--swa-soft) 35%, var(--surface));
+      border-radius: var(--radius-sm);
+      padding: 15px 18px;
+    }
+    .paired-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (max-width: 820px) { .paired-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .matrix-cell-yes { color: var(--good); font-weight: 700; }
+    .matrix-cell-part { color: var(--tomb); font-weight: 700; }
+    .matrix-cell-no { color: var(--zombie); font-weight: 700; }
+
+    .footnote {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 14px;
+      line-height: 1.55;
+    }
+
+    /* Tooltip */
+    .svg-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      background: var(--text);
+      color: var(--bg);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 280px;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .svg-tooltip.show { opacity: 1; }
+
+    @keyframes pulseZombie {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .zombie-pulse { animation: pulseZombie 1.8s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+  <!-- Sticky Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot">HC</span>
+        <span>HybridCache · 机制全景与实证洞察</span>
+      </div>
+      <nav class="nav-links" aria-label="章节导航">
+        <a href="#sec-schemes">1. 现有方案全景</a>
+        <a href="#sec-simulator">2. 交互机制实验室</a>
+        <a href="#sec-memory">3. 显存不对称拆解</a>
+        <a href="#sec-insights">4. 四大核心 Insight</a>
+        <a href="#sec-data">5. 12 组 H800 实测</a>
+      </nav>
+      <button class="theme-btn" id="themeToggle" type="button" title="切换明暗主题">
+        <span id="themeIcon">🌙</span><span id="themeLabel">深色模式</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero" style="margin-bottom:36px;">
+      <div class="badge-row">
+        <span class="pill full">vLLM v1 (commit 130bbe3e)</span>
+        <span class="pill linear">SGLang (commit 3d4f0658)</span>
+        <span class="pill swa">8× NVIDIA H800 · AgentX 256K Trace</span>
+        <span class="pill">Qwen3.8-27B (GDN+Full) &amp; Gemma-4-26B-A4B (SWA+Full)</span>
+      </div>
+      <h1>Hybrid Attention 异构前缀缓存：现有方案如何运作，以及为什么失效？</h1>
+      <p class="hero-sub">
+        本交互式图解基于 2026 年 12 月最新 <b>vLLM v1</b> 与 <b>SGLang</b> 源码核验，以及我们在 8×H800 上跑完的 <b>12 组白盒诊断实验 + 61 请求严格配对复现</b>。你可以交互式切换各类现有缓存方案的物理/逻辑视图、单步演练“僵尸 Full KV 死亡螺旋”、点击前缀树节点查看跨 Cache 耦合影响，并探索全部实测数据。
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--accent-bar: var(--zombie);">
+          <div class="kpi-val num" style="color:var(--zombie);">98.42%</div>
+          <div class="kpi-label">SWA 僵尸 Full KV 峰值（死亡螺旋）</div>
+          <div class="kpi-desc">Gemma-4 <code>S3 (unified_lru)</code>：365 万 tokens 沦为不可达僵尸，输出吞吐暴跌 <b>12×</b>（4.25 tok/s），全周期 Ghost Regret 694 万 tokens。</div>
+        </div>
+        <div class="kpi-card" style="--accent-bar: var(--linear);">
+          <div class="kpi-val num" style="color:var(--linear);">42.66%</div>
+          <div class="kpi-label">Linear 僵尸 Full KV 峰值 &amp; 内部墓碑</div>
+          <div class="kpi-desc">Qwen3.8 <code>G3-L3 (unified_lru)</code> 出现 44.6 万僵尸 tokens 与 736 次内部墓碑；即便 <code>state_cost</code> 仍因不懂扇出误删 33.8K 共享节点。</div>
+        </div>
+        <div class="kpi-card" style="--accent-bar: var(--swa);">
+          <div class="kpi-val num" style="color:var(--swa);">10× / 2,349×</div>
+          <div class="kpi-label">极端异构显存体积不对称</div>
+          <div class="kpi-desc">Gemma-4 (TP=2)：1 个 SWA token = <b>10×</b> Full token（8K chunk = 800 vs 80 MiB）；Qwen3.8：1 个 Mamba 槽 = <b>2,349</b> Full tokens（73.4 MiB/卡）。</div>
+        </div>
+        <div class="kpi-card" style="--accent-bar: var(--tomb);">
+          <div class="kpi-val num" style="color:var(--tomb);">10.7%–14.7%</div>
+          <div class="kpi-label">稀疏 <code>level=2</code> 的 Fork 重算浪费</div>
+          <div class="kpi-desc">Qwen3.8 默认 <code>level=2</code> 不存 Prompt-End，子代理分叉或剥离 <code>&lt;think&gt;</code> 时单次最多清零 <b>203,058</b> 个已命中 Full KV tokens。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: Existing Schemes Blueprint -->
+    <section id="sec-schemes">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 01 · Architecture &amp; Source Audit</div>
+          <h2>现有推理引擎的 6 种混合缓存管理方式全景图</h2>
+          <p class="sec-desc">点击下方不同方案，实时切换查看其<strong>物理显存布局</strong>、<strong>逻辑淘汰机制</strong>、<strong>源码级实现路径</strong>以及我们在实验和源码中定位出的<strong>结构性瓶颈</strong>。</p>
+        </div>
+      </div>
+
+      <div class="tab-strip" id="schemeTabs" role="tablist"></div>
+
+      <div class="arch-layout">
+        <div class="diagram-stage">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+            <strong id="archDiagramTitle" style="font-size:14.5px;"></strong>
+            <span id="archDiagramBadge" class="pill"></span>
+          </div>
+          <div id="archSvgContainer"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-muted);">
+            <span class="legend-item"><span class="swatch" style="background:var(--full);"></span>Full KV（有效可达）</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--linear);"></span>Linear/GDN 状态槽</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--swa);"></span>SWA 滑窗 KV</span>
+            <span class="legend-item"><span class="swatch zombie-pat"></span>僵尸 Full KV（不可达）</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--tomb);"></span>内部墓碑 / 提前释放</span>
+          </div>
+        </div>
+
+        <div class="card card-pad info-stack" id="archDetailPane"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: Interactive Coupling Simulator -->
+    <section id="sec-simulator">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 02 · Interactive Coupling Lab</div>
+          <h2>动态共享池 × 前缀树耦合演变实验室</h2>
+          <p class="sec-desc">按 <strong>单步推进</strong> 观察不同策略在稳态下的因果演变，或 <strong>直接点击前缀树上的任意节点</strong> 模拟“单独淘汰该节点 Aux 锚点”会引发多少僵尸 Full KV 与扇出重算损失。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sim-toolbar">
+          <div class="tab-strip" id="scenarioTabs" style="margin-bottom:0;"></div>
+          <div class="sim-controls">
+            <button class="btn" id="simPrevBtn" type="button">← 上一步</button>
+            <button class="btn primary" id="simNextBtn" type="button">下一步 →</button>
+            <button class="btn" id="simPlayBtn" type="button">▶ 自动演示</button>
+            <button class="btn" id="simResetBtn" type="button">↺ 重置</button>
+          </div>
+        </div>
+
+        <div class="sim-body">
+          <!-- Left: Interactive Radix Tree SVG -->
+          <div class="sim-canvas-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+              <div style="font-size:13px;font-weight:700;">逻辑前缀树（UnifiedRadixCache） <span style="font-weight:400;color:var(--text-muted);font-size:12px;">· 点击任意节点进行“假设淘汰”探针分析</span></div>
+              <span id="simModeTag" class="pill"></span>
+            </div>
+            <div id="simTreeSvgWrap"></div>
+            <div id="whatIfPanel" class="whatif-panel" style="margin-top:12px;"></div>
+          </div>
+
+          <!-- Right: HBM Bar + Step Narration + Metrics -->
+          <div class="sim-side">
+            <div>
+              <div class="step-timeline" id="stepTimeline"></div>
+              <div class="step-narration">
+                <div class="step-title">
+                  <span id="stepTitle"></span>
+                  <span id="stepCounter" class="mono" style="font-size:12px;color:var(--text-muted);"></span>
+                </div>
+                <p id="stepDesc"></p>
+              </div>
+            </div>
+
+            <div class="hbm-box">
+              <div class="hbm-head">
+                <span id="hbmTitle">物理显存池状态（ChainAllocator 双端共享）</span>
+                <span id="hbmCapLabel" class="mono" style="color:var(--text-muted);font-weight:600;"></span>
+              </div>
+              <div class="hbm-bar" id="hbmBar"></div>
+              <div class="hbm-legend" id="hbmLegend"></div>
+            </div>
+
+            <div class="mini-metrics" id="simMetrics"></div>
+
+            <div class="info-box" id="simQueueBox"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: Memory Asymmetry Calculator -->
+    <section id="sec-memory">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 03 · First-Principles Memory Math</div>
+          <h2>为什么异构缓存不能一视同仁？显存体积不对称拆解器</h2>
+          <p class="sec-desc">完全基于真实 <code>config.json</code> 与 SGLang 启动日志（精确到字节 <code>entry_bytes</code>）。拖动参数即可看清静态分池显存孤岛与统一池 <code>short</code> 棘轮触发的物理根源。</p>
+        </div>
+      </div>
+
+      <div class="tab-strip" id="calcModelTabs"></div>
+
+      <div class="calc-grid">
+        <div class="card card-pad">
+          <h3 style="margin:0 0 14px;font-size:15px;">负载与池配置参数</h3>
+          <div class="slider-group">
+            <div class="slider-row"><span>单会话上下文长度 <b>N</b></span><span class="mono" id="calcNVal">100,000 tokens</span></div>
+            <input type="range" id="calcN" min="8192" max="262144" step="4096" value="102400" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-row"><span>并发活跃会话数 <b>C</b></span><span class="mono" id="calcCVal">16 trajectories</span></div>
+            <input type="range" id="calcC" min="4" max="64" step="2" value="16" />
+          </div>
+          <div class="slider-group" id="calcParam3Group"></div>
+          <div class="slider-group" id="calcParam4Group"></div>
+          <div id="calcPresets" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+
+          <div class="formula-box" id="calcFormulaBox" style="margin-top:16px;"></div>
+        </div>
+
+        <div class="card card-pad" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="ratio-visual" id="calcUnitCards"></div>
+          <div id="calcBarVisual"></div>
+          <div class="info-box danger" id="calcInsightCallout"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: Core Insights -->
+    <section id="sec-insights">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 04 · Key Research Insights</div>
+          <h2>12 组 H800 实验提炼出的四大核心 Insight</h2>
+          <p class="sec-desc">点击任意卡片可展开完整的因果链与实测佐证。核心结论淡化了零散工程细节，直接聚焦 Hybrid 前缀缓存的底层系统规律。</p>
+        </div>
+      </div>
+
+      <div class="insight-grid" id="insightGrid"></div>
+
+      <div class="coupling-banner">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:15.5px;">统一本质：传统缓存假设“对象相互独立”，而 Hybrid 缓存是“跨 Cache 强耦合依赖图”</strong>
+          <span class="pill full">Core Problem Abstraction</span>
+        </div>
+        <div class="coupling-cols">
+          <div class="coupling-item">
+            <h5 style="color:var(--zombie);">① 可达性耦合（Reachability）</h5>
+            <p>Full KV 没有独立复用价值，其“存活”完全取决于子树内是否存在有效 Aux 锚点（Linear 检查点或连续 W 长度 SWA 窗口）。删 Aux 不联动收割 Full 必然制造僵尸显存。</p>
+          </div>
+          <div class="coupling-item">
+            <h5 style="color:var(--linear);">② 拓扑扇出重算耦合（Topology）</h5>
+            <p>Agentic 工作负载存在密集的 Sub-Agent Fork 与多轮共享前缀（实测 fanout 达 3–43）。删掉一个共享内部锚点，连带重算损失由整个下游支配域共同承担，而非单链距离。</p>
+          </div>
+          <div class="coupling-item">
+            <h5 style="color:var(--swa);">③ 异构空间替代耦合（Byte Substitution）</h5>
+            <p>在动态共享池里，<code>Eviction IS Dynamic Allocation</code>。1 个 SWA token = 10 Full tokens、1 个 Mamba 槽 = 2,349 Full tokens；缺乏统一“每字节重算价值”标尺，共享池边界必然失衡。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: 12-Run Experimental Data Dashboard -->
+    <section id="sec-data">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Section 05 · Empirical Evidence (8× H800)</div>
+          <h2>12 组 H800 实测数据看板 &amp; 方案能力矩阵</h2>
+          <p class="sec-desc">所有数据直接取自本地实测汇总文件（<code>r15_2x2x2_summary.json</code>、<code>r2_gemma4_summary.json</code> 与 <code>gemma_s3_s4_paired</code>），支持按指标交互切换与悬停查看细节。</p>
+        </div>
+      </div>
+
+      <div class="tab-strip" id="dataMainTabs"></div>
+
+      <div class="card" id="dataDashboardCard"></div>
+
+      <p class="footnote">
+        口径说明：所有实验均运行于 NVIDIA H800 (80GB) TP=2、AgentX 256K Trace（<code>semianalysisai/cc-traces-weka-062126-256k</code>，600s 稳态 Profiling，0.0% 错误率）。白盒诊断统计按 <code>req_id</code> 取窗口内最后一次匹配（key 长度 &gt;200）去重；僵尸 Full KV 占比以当前前缀树驻留 Full KV tokens 为分母；Ghost Regret 标签为基于驱逐墓碑表的启发式归因。
+      </p>
+    </section>
+  </main>
+
+  <div class="svg-tooltip" id="tooltip"></div>
+
+  <script>
+    // =========================================================================
+    // 0. Theme Toggle
+    // =========================================================================
+    const themeBtn = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+      themeLabel.textContent = theme === 'dark' ? '浅色模式' : '深色模式';
+      try { localStorage.setItem('hc_theme', theme); } catch {}
+    }
+    const savedTheme = (() => { try { return localStorage.getItem('hc_theme'); } catch { return null; } })();
+    applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+    themeBtn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+      renderActiveDataTab();
+    });
+
+    // Tooltip helper
+    const tooltipEl = document.getElementById('tooltip');
+    function showTooltip(evt, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.classList.add('show');
+      const pad = 14;
+      let x = evt.clientX + pad;
+      let y = evt.clientY + pad;
+      const rect = tooltipEl.getBoundingClientRect();
+      if (x + rect.width > window.innerWidth - 10) x = evt.clientX - rect.width - pad;
+      if (y + rect.height > window.innerHeight - 10) y = evt.clientY - rect.height - pad;
+      tooltipEl.style.left = x + 'px';
+      tooltipEl.style.top = y + 'px';
+    }
+    function hideTooltip() { tooltipEl.classList.remove('show'); }
+
+    // =========================================================================
+    // 1. Existing Schemes Blueprint Data & Renderer
+    // =========================================================================
+    const SCHEMES = [
+      {
+        id: 'sglang_static',
+        short: 'SGLang 静态分池',
+        dot: '#64748b',
+        badge: '固定配比 · 独立 LRU',
+        badgeClass: '',
+        title: 'SGLang 默认静态分池（Static Pool + Independent LRU）',
+        phys: '启动时按固定比例将 HBM 物理硬切为两个独立显存池（Full Pool 与 Mamba/SWA Pool），边界永久锁死不可互借。',
+        logic: '共享一棵逻辑 UnifiedRadixCache，但 Full 使用可淘汰叶节点最小堆，SWA/Mamba 各自维护独立 UnifiedLRUList；谁缺空间就只淘汰自己池子。',
+        scope: '所有 Hybrid 模型默认模式（未开启 --enable-unified-memory）。',
+        code: ['allocator/swa.py (SWATokenToKVPoolAllocator)', 'allocator/mamba.py (MambaSlotAllocator)', 'unified_radix_cache.py (evict_pool_shortfalls)'],
+        flaws: [
+          '严重显存孤岛：Qwen3.8 静态预留 266 个 Mamba 槽（38.3 GB）在 level=2 下仅用 <10%；Gemma-4 默认 ratio=0.8 把 88.9% 显存（36 GB/卡）锁死给 SWA，Full 仅剩 471K tokens。',
+          '端到端尾延迟翻倍：Qwen3.8 静态池 TTFT P90 达 158–160s（统一池仅 64–70s）；Gemma-4 S1 TTFT P90 高达 192s、命中率跌至 25.9%。',
+          '人工调优脆弱：即使 Gemma-4 手工调到 ratio=0.10（S2），SWA 吃紧后仍产生 2,010 次内部墓碑与 36.5% 峰值僵尸 Full KV，换模型/负载即失效。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="diagRed1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="var(--zombie-soft)"/>
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--zombie)" stroke-width="2.5"/>
+              </pattern>
+            </defs>
+            <!-- Layer 1: Logical Tree & Queues -->
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">逻辑淘汰层：同一前缀树，但各组件队列完全隔离</text>
+            <rect x="16" y="34" width="305" height="106" rx="10" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
+            <text x="30" y="56" font-size="13" font-weight="700" fill="var(--full)">Full KV 叶节点最小堆</text>
+            <text x="30" y="76" font-size="12" fill="var(--text-secondary)">· 只能从叶子向上整叶删除</text>
+            <text x="30" y="95" font-size="12" fill="var(--text-secondary)">· 按 last_access_time (LRU) 排序</text>
+            <text x="30" y="114" font-size="12" fill="var(--zombie)" font-weight="600">· Full 池太小 → 高频驱逐长上下文</text>
+
+            <rect x="359" y="34" width="305" height="106" rx="10" fill="var(--swa-soft)" stroke="var(--swa-border)" stroke-width="1.5"/>
+            <text x="373" y="56" font-size="13" font-weight="700" fill="var(--swa)">Aux 独立 LRU 链表（SWA / Mamba）</text>
+            <text x="373" y="76" font-size="12" fill="var(--text-secondary)">· 独立 UnifiedLRUList，含内部节点</text>
+            <text x="373" y="95" font-size="12" fill="var(--text-secondary)">· 可单独置 None（制造内部墓碑）</text>
+            <text x="373" y="114" font-size="12" fill="var(--tomb)" font-weight="600">· 不与 Full 比较价值，也不联动回收</text>
+
+            <line x1="168" y1="140" x2="168" y2="178" stroke="var(--full)" stroke-width="2" stroke-dasharray="4 3"/>
+            <line x1="511" y1="140" x2="511" y2="178" stroke="var(--swa)" stroke-width="2" stroke-dasharray="4 3"/>
+
+            <!-- Layer 2: Physical HBM -->
+            <text x="16" y="174" font-size="12" font-weight="700" fill="var(--text-muted)">物理显存层：启动时按静态比例硬切（以 Gemma-4 默认 ratio=0.8 为例，40.5 GB/卡）</text>
+            <rect x="16" y="188" width="648" height="84" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <!-- Full static region (11.1%) -->
+            <rect x="18" y="190" width="96" height="80" rx="8" fill="var(--full)"/>
+            <text x="66" y="222" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">Full 11%</text>
+            <text x="66" y="240" text-anchor="middle" font-size="11" fill="#dbeafe">4.5 GB 爆满</text>
+            <text x="66" y="256" text-anchor="middle" font-size="10.5" fill="#fff">471K tok</text>
+
+            <!-- Hard wall -->
+            <line x1="116" y1="180" x2="116" y2="282" stroke="var(--zombie)" stroke-width="4"/>
+            <rect x="122" y="196" width="112" height="22" rx="5" fill="var(--zombie)"/>
+            <text x="178" y="211" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">硬边界锁死不可借</text>
+
+            <!-- SWA used (16% of 89%) -->
+            <rect x="118" y="224" width="90" height="46" rx="6" fill="var(--swa)"/>
+            <text x="163" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">SWA 实占</text>
+            <text x="163" y="260" text-anchor="middle" font-size="11" fill="#ccfbf1">~61K (16%)</text>
+
+            <!-- SWA idle waste -->
+            <rect x="214" y="194" width="444" height="72" rx="7" fill="none" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <text x="436" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text-muted)">闲置浪费的静态 Aux 预留空间（~30 GB/卡 · 利用率仅 10%–16%）</text>
+            <text x="436" y="248" text-anchor="middle" font-size="12" fill="var(--text-muted)">Full 池极度饥饿频繁换出，但无法借用右侧 1 字节显存</text>
+
+            <!-- Bottom summary -->
+            <rect x="16" y="288" width="648" height="32" rx="8" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
+            <text x="340" y="308" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--zombie)">实测结果：Gemma-4 S1 命中率仅 25.9%（TTFT P90 192s）；Qwen3.8 G1-L2 TTFT P90 达 158s</text>
+          </svg>
+        `
+      },
+      {
+        id: 'vllm_v1',
+        short: 'vLLM v1 统一块池',
+        dot: '#2563eb',
+        badge: '单物理块池 · 全局 LRU',
+        badgeClass: 'full',
+        title: 'vLLM v1（Unified BlockPool + Global LRU + 释放时机不对称）',
+        phys: '不是静态分池！通过 kv_cache_planning 将所有 attention/state group 打包成相同字节大小的物理页（aliasing），共享同一个 BlockPool。',
+        logic: '所有 group 共享同一条全局 FreeKVCacheBlockQueue（LRU）。但不同 Manager 释放块的时机截然不同：SWA/Mamba 在请求运行期间调用 remove_skipped_blocks() / deprioritize_blocks() 提前释放旧窗或过期状态块。',
+        scope: 'vLLM v1 所有 Hybrid 模型（Full + SWA / Mamba / 压缩层）。',
+        code: ['v1/core/block_pool.py (FreeKVCacheBlockQueue)', 'v1/core/kv_cache_planning.py (_get_packed_kv_cache_groups)', 'v1/core/single_type_kv_cache_manager.py (remove_skipped_blocks)'],
+        flaws: [
+          '隐式前缀错位依然存在：根因不是“独立 LRU”，而是 SWA/Mamba 块被提前放回全局队头（deprioritize_blocks）优先回收，而同一前缀对应的 Full 块仍滞留在队尾！',
+          '无耦合回收机制：当旧请求滑窗外/被取代的 Mamba 块先被全局队列覆写后，挂在同一前缀上的 Full 块无法被无损命中，沦为隐式僵尸块。',
+          '全局队列只看块级 LRU 顺序与释放位置，不感知前缀树拓扑扇出，也未建模跨组重算代价差异。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">vLLM v1 逻辑层：同页字节对齐 → 单一全局 LRU 队列，但入队时机不对称</text>
+            <!-- Managers -->
+            <rect x="16" y="34" width="290" height="72" rx="9" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
+            <text x="30" y="56" font-size="13" font-weight="700" fill="var(--full)">FullAttentionManager</text>
+            <text x="30" y="75" font-size="12" fill="var(--text-secondary)">请求结束后才释放块 → 排在 LRU 队尾（最晚淘汰）</text>
+            <text x="30" y="93" font-size="11.5" fill="var(--text-muted)" class="mono">append_n(blocks_to_evict_last)</text>
+
+            <rect x="374" y="34" width="290" height="72" rx="9" fill="var(--linear-soft)" stroke="var(--linear-border)" stroke-width="1.5"/>
+            <text x="388" y="56" font-size="13" font-weight="700" fill="var(--linear)">SlidingWindow / MambaManager</text>
+            <text x="388" y="75" font-size="12" fill="var(--text-secondary)">运行中提前释放窗外/历史块 → 塞到队头（最早淘汰）</text>
+            <text x="388" y="93" font-size="11.5" fill="var(--tomb)" font-weight="600" class="mono">remove_skipped_blocks() + deprioritize()</text>
+
+            <!-- Arrows into Global Queue -->
+            <path d="M 160 106 L 160 128 L 540 128 L 540 144" fill="none" stroke="var(--full)" stroke-width="2"/>
+            <polygon points="540,149 535,140 545,140" fill="var(--full)"/>
+            <path d="M 520 106 L 520 118 L 130 118 L 130 144" fill="none" stroke="var(--tomb)" stroke-width="2"/>
+            <polygon points="130,149 125,140 135,140" fill="var(--tomb)"/>
+
+            <!-- Global LRU Queue -->
+            <text x="16" y="143" font-size="12" font-weight="700" fill="var(--text-muted)">单一物理 BlockPool · 全局 FreeKVCacheBlockQueue（从左端 popleft 优先淘汰）</text>
+            <rect x="16" y="152" width="648" height="78" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
+
+            <rect x="26" y="164" width="128" height="54" rx="7" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5" stroke-dasharray="4 2"/>
+            <text x="90" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tomb)">队头：最先淘汰</text>
+            <text x="90" y="204" text-anchor="middle" font-size="11" fill="var(--text-secondary)">提前释放的 SWA/Mamba</text>
+
+            <rect x="164" y="164" width="110" height="54" rx="7" fill="var(--swa-soft)" stroke="var(--swa-border)"/>
+            <text x="219" y="188" text-anchor="middle" font-size="12" font-weight="700" fill="var(--swa)">较老 Aux 块</text>
+            <text x="219" y="205" text-anchor="middle" font-size="11" fill="var(--text-muted)">Group #1</text>
+
+            <rect x="284" y="164" width="120" height="54" rx="7" fill="var(--full-soft)" stroke="var(--full-border)"/>
+            <text x="344" y="188" text-anchor="middle" font-size="12" font-weight="700" fill="var(--full)">混合历史 Full 块</text>
+            <text x="344" y="205" text-anchor="middle" font-size="11" fill="var(--text-muted)">Group #0</text>
+
+            <rect x="414" y="164" width="238" height="54" rx="7" fill="var(--full)"/>
+            <text x="533" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">队尾：最晚淘汰（刚结束请求的 Full 块）</text>
+            <text x="533" y="204" text-anchor="middle" font-size="11" fill="#dbeafe">其配对的 Aux 块可能已在左端被覆写！</text>
+
+            <!-- Consequence box -->
+            <rect x="16" y="246" width="648" height="74" rx="10" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
+            <text x="32" y="269" font-size="13" font-weight="700" fill="var(--zombie)">关键洞察：统一物理池 ≠ 消除跨组前缀错位</text>
+            <text x="32" y="290" font-size="12" fill="var(--text)">1. 同一页字节对齐解决了静态显存孤岛，但释放时机不对称导致“Aux 块早死、Full 块晚死”。</text>
+            <text x="32" y="308" font-size="12" fill="var(--text)">2. 匹配时 find_longest_cache_hit 取各组交集 → 缺失 Aux 锚点使滞留队尾的 Full 块沦为隐式僵尸。</text>
+          </svg>
+        `
+      },
+      {
+        id: 'sglang_unified_lru',
+        short: 'SGLang 动态池 + LRU',
+        dot: '#dc2626',
+        badge: 'ChainAllocator · short 优先（死亡螺旋）',
+        badgeClass: 'zombie',
+        title: 'SGLang 动态共享池 + 默认 LRU（ChainAllocator + short-first _reclaim）',
+        phys: '开启 --enable-unified-memory：底层用 KVArena + ChainAllocator 构建双端对向生长字节池（Aux 向上生长 ↑，Full 向下生长 ↓），物理边界可动态移动。',
+        logic: '进入稳态填满后，_reclaim() 严格按固定 4 阶段顺序逐池淘汰：Stage 1: short（先自砍当前报空间不足的池子）→ Stage 2: FULL → Stage 3: STATE → Stage 4: WINDOW，完全不跨池比价！',
+        scope: 'SGLang 2026 开启 --enable-unified-memory 时的默认淘汰策略（适用于 Linear 和 SWA）。',
+        code: ['kv/build.py (KVArena + ChainAllocator)', 'unified_radix_cache.py#L1011-L1055 (_reclaim)', 'kv/alloc/chain.py#L725-L743 (_units_fit_on)'],
+        flaws: [
+          '棘轮自噬锁死（隐式分区）：Gemma-4 一次 8K chunk 需 800 MiB SWA vs 80 MiB Full → 剩余空隙小但 >80 MiB 时只有 SWA 进 short → 强迫 SWA 先把自己删光，绝不动旁边的 Full！',
+          '删 Aux 不联动收割 Full：每次删内部 Aux 只置 None（墓碑），失去锚点的 Full KV 纹丝不动，反向挤压 Aux 空间，形成正反馈死亡螺旋。',
+          '实测灾难：Gemma-4 S3 僵尸 Full KV 滚雪球至 98.42%（365 万 tok），SWA 被压到 22K，命中率跌至 14.37%（白盒有效 6.83%），吞吐暴跌 12×；Qwen3.8 G3-L3 僵尸峰值达 42.66%！'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="diagRed3" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="#ef4444"/>
+                <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
+              </pattern>
+            </defs>
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">逻辑淘汰层：_reclaim() 写死 4 阶段顺序，绝不跨池比较</text>
+
+            <!-- 4 stages -->
+            <rect x="16" y="34" width="176" height="62" rx="8" fill="var(--zombie-soft)" stroke="var(--zombie)" stroke-width="2"/>
+            <text x="104" y="56" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--zombie)">Stage 1: short</text>
+            <text x="104" y="74" text-anchor="middle" font-size="11" fill="var(--text)">谁缺空间先狂删自己</text>
+            <text x="104" y="89" text-anchor="middle" font-size="10.5" fill="var(--zombie)" font-weight="700">800MB SWA 必然先触发!</text>
+
+            <path d="M 194 65 L 214 65" stroke="var(--text-muted)" stroke-width="2"/>
+            <polygon points="219,65 211,60 211,70" fill="var(--text-muted)"/>
+
+            <rect x="222" y="34" width="130" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+            <text x="287" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--full)">Stage 2: FULL</text>
+            <text x="287" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">short 删光才轮到</text>
+
+            <path d="M 354 65 L 374 65" stroke="var(--text-muted)" stroke-width="2"/>
+            <polygon points="379,65 371,60 371,70" fill="var(--text-muted)"/>
+
+            <rect x="382" y="34" width="130" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+            <text x="447" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--linear)">Stage 3: STATE</text>
+            <text x="447" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">Mamba / GDN 槽</text>
+
+            <path d="M 514 65 L 534 65" stroke="var(--text-muted)" stroke-width="2"/>
+            <polygon points="539,65 531,60 531,70" fill="var(--text-muted)"/>
+
+            <rect x="542" y="34" width="122" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+            <text x="603" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--swa)">Stage 4: WIN</text>
+            <text x="603" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">SWA 窗口</text>
+
+            <!-- Physical ChainAllocator -->
+            <text x="16" y="124" font-size="12" font-weight="700" fill="var(--text-muted)">物理层（ChainAllocator 双端对向生长）在稳态下被棘轮推死（Gemma-4 S3 实测）</text>
+            <rect x="16" y="136" width="648" height="72" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
+
+            <!-- SWA tiny 6% -->
+            <rect x="18" y="138" width="44" height="68" rx="7" fill="var(--swa)"/>
+            <text x="40" y="168" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">SWA</text>
+            <text x="40" y="185" text-anchor="middle" font-size="10" fill="#ccfbf1">22K</text>
+
+            <!-- Ratchet arrow pushing left -->
+            <path d="M 110 172 L 66 172" stroke="#fff" stroke-width="3"/>
+            <polygon points="62,172 72,166 72,178" fill="#fff"/>
+
+            <!-- Zombie Full KV 90% -->
+            <rect x="64" y="138" width="560" height="68" rx="4" fill="url(#diagRed3)" class="zombie-pulse"/>
+            <text x="344" y="168" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">僵尸 Full KV 滚雪球占满整池：峰值 98.42%（365 万 tokens · 35.8 GB）</text>
+            <text x="344" y="189" text-anchor="middle" font-size="12" fill="#fee2e2">← 删 SWA 不收割 Full，新 Full 继续吞并边界，把 SWA 挤到死角 ←</text>
+
+            <!-- Live Full tiny -->
+            <rect x="626" y="138" width="36" height="68" rx="6" fill="var(--full)"/>
+            <text x="644" y="175" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">2%</text>
+
+            <!-- Feedback loop diagram -->
+            <rect x="16" y="226" width="648" height="92" rx="10" fill="var(--surface)" stroke="var(--zombie-border)" stroke-width="1.5"/>
+            <text x="32" y="249" font-size="13" font-weight="800" fill="var(--zombie)">正反馈死亡螺旋（Zombie Full KV Death Spiral）</text>
+            <text x="32" y="272" font-size="12.5" fill="var(--text)">① 8K Chunk 申请 800MB SWA → 仅 SWA 进 short → ② 疯狂删内部 SWA 留墓碑（不删 Full）</text>
+            <text x="32" y="292" font-size="12.5" fill="var(--text)">→ ③ 失去锚点的 Full 变僵尸仍占显存，继续挤压 SWA → ④ 子请求命中墓碑全量重算 → 吞吐崩塌 12×</text>
+            <text x="32" y="310" font-size="11.5" fill="var(--text-muted)">配对复现（61 条完全相同请求）：S3 命中仅 58.95% / 中位延迟 242s；S4 79.33% / 12.6s（快 19.3×）。</text>
+          </svg>
+        `
+      },
+      {
+        id: 'sglang_state_cost',
+        short: 'FlashStates (state_cost)',
+        dot: '#7c3aed',
+        badge: '仅 Linear 单池 · 忽略扇出与字节比',
+        badgeClass: 'linear',
+        title: 'SGLang + FlashStates（--radix-eviction-policy state_cost）',
+        phys: '物理层可搭配静态池或 ChainAllocator；外层 _reclaim() 依然是写死的 [short, FULL, STATE] 顺序。',
+        logic: '仅挂在 MambaComponent 内部：用 min-heap 按 priority = watermark_stamp + restore_cost(prev_ckpt → v) 排序，保留重算跨度大的 Mamba 节点；Full KV 仍退回普通 LRU，SWA 完全不生效。',
+        scope: '仅 Linear / Mamba / GDN / KDA 模型有效（SWA 模型开启后自动退化为普通 LRU）。',
+        code: ['evict_policy.py#L85-L119 (StateCostStrategy)', 'unified_cache/components/mamba.py#L682-L784 (_cost_pop)', 'unified_radix_cache.py#L1041-L1055 (外层仍按池硬砍)'],
+        flaws: [
+          '无子树扇出（Fan-out）感知：按单链跨度算 restore_cost，在 Qwen3.8 G4-L3 上误删深度 33.8K 的高共享分支 Mamba 节点，6 秒和 17 秒后连坑两条子请求（命中归零）。',
+          '无显存分母 ΔB 且无法跨池比价：只管 Mamba 单池，无法权衡“删 1 个 147 MB 共享 Mamba 节点 vs 删旁边冷掉的 2,349 个 Full KV token”。',
+          '无法迁移到 SWA：SWA 是变长节点 + 连续 W 窗口语义（删中段代价≈0、删尾窗代价=整链），FlashStates 的等大单点检查点假设在 SWA 上根本不成立。',
+          '同样不联动收割僵尸 Full KV：G4-L3 仍出现 508–608 次内部墓碑与 11.07%（131K tokens）峰值僵尸 KV。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">FlashStates (state_cost) 逻辑结构：仅优化 Linear 单池内部，外层与 Full/SWA 完全割裂</text>
+
+            <!-- Outer Reclaim Box -->
+            <rect x="16" y="34" width="648" height="44" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+            <text x="340" y="61" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">外层 _reclaim() 仍是硬编码顺序：short → FULL → STATE（Mamba 缺槽必先砍 Mamba，不与 Full 比价）</text>
+
+            <!-- Left: Full Pool -->
+            <rect x="16" y="92" width="198" height="140" rx="10" fill="var(--full-soft)" stroke="var(--full-border)"/>
+            <text x="30" y="114" font-size="13" font-weight="700" fill="var(--full)">Full KV（未接入）</text>
+            <text x="30" y="136" font-size="12" fill="var(--text-secondary)">· 退回普通叶节点 LRU</text>
+            <text x="30" y="156" font-size="12" fill="var(--text-secondary)">· 与 Mamba 无统一标尺</text>
+            <text x="30" y="176" font-size="12" fill="var(--zombie)" font-weight="600">· Mamba 被删后遗留</text>
+            <text x="30" y="194" font-size="12" fill="var(--zombie)" font-weight="600">  131K 僵尸 Full KV</text>
+            <text x="30" y="218" font-size="11" fill="var(--text-muted)" class="mono">get_priority = last_access</text>
+
+            <!-- Middle: Mamba StateCost -->
+            <rect x="228" y="92" width="244" height="140" rx="10" fill="var(--linear-soft)" stroke="var(--linear)" stroke-width="2"/>
+            <text x="242" y="114" font-size="13" font-weight="800" fill="var(--linear)">Mamba / GDN（state_cost）</text>
+            <text x="242" y="135" font-size="11.5" fill="var(--text)" class="mono">score = stamp + cost(prev→v)</text>
+            <text x="242" y="156" font-size="12" fill="var(--text-secondary)">· 假设所有槽等大（无分母 ΔB）</text>
+            <text x="242" y="175" font-size="12" fill="var(--zombie)" font-weight="700">· 盲区：fanout 永远按 1 算！</text>
+            <text x="242" y="194" font-size="12" fill="var(--text)">  → 误删 33.8K 共享分支节点</text>
+            <text x="242" y="214" font-size="12" fill="var(--zombie)">  → 6s / 17s 后连坑两条子请求</text>
+
+            <!-- Right: SWA Pool -->
+            <rect x="486" y="92" width="178" height="140" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
+            <text x="500" y="114" font-size="13" font-weight="700" fill="var(--text-muted)">SWA 窗口（不支持）</text>
+            <text x="500" y="138" font-size="12" fill="var(--text-muted)">· 代码未挂载</text>
+            <text x="500" y="158" font-size="12" fill="var(--text-muted)">· 节点变长（缺 ΔB）</text>
+            <text x="500" y="178" font-size="12" fill="var(--text-muted)">· 连续 W 窗语义不兼容</text>
+            <text x="500" y="202" font-size="12" fill="var(--zombie)" font-weight="600">→ 退回 S3 死亡螺旋</text>
+
+            <!-- Bottom comparison -->
+            <rect x="16" y="248" width="648" height="70" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb-border)"/>
+            <text x="32" y="271" font-size="13" font-weight="700" fill="var(--tomb)">Qwen3.8-27B 实测表现：比 unified_lru 好，但未根治跨 Cache 耦合问题</text>
+            <text x="32" y="292" font-size="12" fill="var(--text)">· G4-L3 是 Qwen3.8 最强基线（TTFT P90 64.3s），但 EVICTED_TOMBSTONE 仍占失配 76.2%（112K tok）。</text>
+            <text x="32" y="309" font-size="12" fill="var(--text)">· 6 次 Ghost Regret 全都是 was_leaf=False 的内部共享节点被 state_cost 误删所致。</text>
+          </svg>
+        `
+      },
+      {
+        id: 'sglang_joint_lru',
+        short: 'SGLang Joint LRU',
+        dot: '#0d9488',
+        badge: '仅单窗口 SWA · 纯时间戳混排',
+        badgeClass: 'swa',
+        title: 'SGLang 动态池 + Joint LRU（--radix-eviction-policy joint_lru）',
+        phys: '物理层同样是 KVArena + ChainAllocator 双端共享字节池（Full ↓ + SWA ↑），且需开启 compaction。',
+        logic: '绕过 4 阶段硬砍顺序！把所有可淘汰 Full 叶子和 SWA 节点（含内部节点）倒进同一个最小堆，纯粹按访问时间戳 (time, comp_type) 混排淘汰，够了就停。',
+        scope: '源码硬编码限制：仅限单窗口 SWA 且无 Linear 状态（families.count(TREE_WINDOW)==1 and TREE_STATE not in families）。',
+        code: ['unified_tree_core_interface.py#L172-L195 (uses_joint_lru)', 'unified_tree_core.py#L1853-L1912 (start_joint_eviction)', 'unified_radix_cache.py#L1541-L1586 (_evict_by_joint_lru)'],
+        flaws: [
+          '成功止住 S3 死亡螺旋（Gemma-4 S4 TTFT P50 1.43s 最优，命中率 79.33%），因为冷 Full 叶子能与 SWA 一起排队被回收。',
+          '显式禁用 Linear/Mamba 模型，无法与 FlashStates 统一：碰到 KDA/GDN/Mamba 或多窗口直接失效回退到默认 LRU。',
+          '纯时间戳盲视 10:1 字节差与扇出：不优先清理代价≈0 的中段冗余 SWA，却可能误删 fanout=20 的热点分支窗口；且剥离 SWA 时硬编码 collapse_leaves=False，仍产生 2,980 次内部墓碑和 12.8%（208K）峰值僵尸 KV。',
+          '高水位 ITL 尾部卡顿：S4 平均 ITL 飙至 933.8 ms，输出吞吐（31.7 tok/s）反落后于调优静态池 S2（51.0 tok/s）。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="diagRed5" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="#ef4444"/>
+                <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
+              </pattern>
+            </defs>
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">Joint LRU 逻辑层：打破了 short 优先硬砍，但用“原始时间戳”做唯一标尺</text>
+
+            <!-- Unified Timestamp Heap -->
+            <rect x="16" y="34" width="440" height="122" rx="10" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="2"/>
+            <text x="32" y="57" font-size="13.5" font-weight="800" fill="var(--swa)">混合时间戳最小堆 Min-Heap (key = last_access_time)</text>
+            <!-- Items in heap -->
+            <rect x="32" y="70" width="94" height="44" rx="6" fill="var(--full)"/>
+            <text x="79" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Full 叶子</text>
+            <text x="79" y="105" text-anchor="middle" font-size="10.5" fill="#dbeafe">t=102s · 10K</text>
+
+            <rect x="134" y="70" width="102" height="44" rx="6" fill="var(--swa)"/>
+            <text x="185" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">SWA 内部节点</text>
+            <text x="185" y="105" text-anchor="middle" font-size="10.5" fill="#ccfbf1">t=105s · fan=20</text>
+
+            <rect x="244" y="70" width="96" height="44" rx="6" fill="var(--full)"/>
+            <text x="292" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Full 叶子</text>
+            <text x="292" y="105" text-anchor="middle" font-size="10.5" fill="#dbeafe">t=118s · 200K</text>
+
+            <rect x="348" y="70" width="96" height="44" rx="6" fill="var(--swa)"/>
+            <text x="396" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">冗余中段 SWA</text>
+            <text x="396" y="105" text-anchor="middle" font-size="10.5" fill="#ccfbf1">t=140s · 代价≈0</text>
+
+            <text x="32" y="142" font-size="11.5" fill="var(--text)">堆顶弹出 SWA 时强制 <tspan class="mono" font-weight="700">collapse_leaves=False</tspan>（只剥 SWA、绝不联动删 Full → 仍留僵尸）</text>
+
+            <!-- Disabled Linear Box -->
+            <rect x="472" y="34" width="192" height="122" rx="10" fill="var(--bg-subtle)" stroke="var(--zombie-border)" stroke-dasharray="5 4"/>
+            <text x="488" y="57" font-size="13" font-weight="700" fill="var(--zombie)">Linear / GDN 禁用</text>
+            <text x="488" y="80" font-size="11.5" fill="var(--text-secondary)" class="mono">TREE_STATE not in</text>
+            <text x="488" y="96" font-size="11.5" fill="var(--text-secondary)" class="mono">  families</text>
+            <text x="488" y="122" font-size="12" fill="var(--text-muted)">· Qwen3.8 / GLM-5.3 /</text>
+            <text x="488" y="140" font-size="12" fill="var(--text-muted)">  多窗口 SWA 均不生效</text>
+
+            <!-- ChainAllocator Balanced-ish -->
+            <text x="16" y="180" font-size="12" font-weight="700" fill="var(--text-muted)">物理层：止住了 98% 死亡螺旋，但仍残留 ~10–13% 僵尸 KV 与高水位 ITL 抖动</text>
+            <rect x="16" y="190" width="648" height="54" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
+            <rect x="18" y="192" width="248" height="50" rx="7" fill="var(--swa)"/>
+            <text x="142" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">SWA 约 165K–213K tokens (~45%)</text>
+            <rect x="268" y="192" width="66" height="50" fill="url(#diagRed5)"/>
+            <text x="301" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">僵尸~12%</text>
+            <rect x="336" y="192" width="326" height="50" rx="7" fill="var(--full)"/>
+            <text x="499" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">有效 Full KV 约 2.07M–3.24M tokens</text>
+
+            <!-- Summary -->
+            <rect x="16" y="258" width="648" height="60" rx="10" fill="var(--full-soft)" stroke="var(--full-border)"/>
+            <text x="32" y="281" font-size="12.5" font-weight="700" fill="var(--full)">Gemma-4 S4 实测双面性：TTFT 全场最优，但吞吐与尾 ITL 输给人工静态池 S2</text>
+            <text x="32" y="302" font-size="12" fill="var(--text)">TTFT Avg 13.38s / P50 1.43s（全场第一），但 2,980 次内部墓碑 + 高水位全池 95% 拥塞使输出吞吐仅 31.7 tok/s（S2 为 51.0）。</text>
+          </svg>
+        `
+      },
+      {
+        id: 'deepseek_v41',
+        short: 'DeepSeek V4.1 特化',
+        dot: '#059669',
+        badge: '下标强绑定 + Bounded Replay',
+        badgeClass: 'good',
+        title: '对照：DeepSeek V4 / V4.1 架构特化路径（非通用解法）',
+        phys: '压缩池（c4 / c128 / Indexer）不独立做 LRU，而是用 slot = full_loc // ratio 与主 KV 页下标强绑定、同生共死。',
+        logic: '针对其极短滑窗 SWA（W = 128 tokens），vLLM 与 SGLang 均直接关闭 SWA 的 prefix caching，改用 per-request ring + Bounded Replay（命中长前缀后只重算最后 128 个 token 恢复 SWA）。',
+        scope: '仅依赖极短滑窗（W=128）且无长程递推状态的特定模型架构。',
+        code: ['vllm: SlidingWindowManager.Params(bounded_replay=True)', 'sglang: deepseek_v4_memory_pool.py', 'sglang: dsv41_request_window.py'],
+        flaws: [
+          '为何不能取代通用 Hybrid 缓存管理？① 对于 Linear / GDN / KDA / Mamba，递推状态无法靠 Bounded Replay 局部恢复，缺失锚点必须退回到上一个检查点甚至 token 0 重算！',
+          '② 对于大窗口高占比 SWA（如 Gemma-4 W=1024 且 25 层 SWA，或 Gemma-2 / Llama-4 W=4096–8192），多层的感受野扩张 R = 1 + L(W - 1) 使无损重放代价极高，不能像 W=128 那样忽略。',
+          '这也说明：工业界正在用不同特化补丁绕开问题，而通用异构前缀缓存的耦合淘汰问题仍是真正的底层缺口。'
+        ],
+        drawSvg: () => `
+          <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
+            <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">DeepSeek V4 / V4.1 如何绕开跨池错位，以及为什么不能推广到主流 Linear / 长窗 SWA</text>
+
+            <!-- Top: DSV4.1 mechanism -->
+            <rect x="16" y="36" width="312" height="128" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
+            <text x="32" y="60" font-size="13" font-weight="800" fill="var(--good)">① 压缩池下标强绑定（无独立 LRU）</text>
+            <text x="32" y="84" font-size="12" fill="var(--text)">主 KV 页 index = loc</text>
+            <text x="32" y="104" font-size="12" fill="var(--text)" class="mono">c4_slot   = loc // 4</text>
+            <text x="32" y="122" font-size="12" fill="var(--text)" class="mono">c128_slot = loc // 128</text>
+            <text x="32" y="146" font-size="12" fill="var(--text-secondary)">与主 KV 同分配、同淘汰，不会失步</text>
+
+            <rect x="352" y="36" width="312" height="128" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
+            <text x="368" y="60" font-size="13" font-weight="800" fill="var(--good)">② 超短 SWA (W=128) → Bounded Replay</text>
+            <text x="368" y="84" font-size="12" fill="var(--text)">SWA 退出 Prefix Cache，不持久化</text>
+            <text x="368" y="105" font-size="12" fill="var(--text)">复用长前缀后只重跑末尾 128 tokens</text>
+            <text x="368" y="126" font-size="12" fill="var(--text)">即可重建 SWA 状态（重算代价极小）</text>
+            <text x="368" y="148" font-size="11.5" fill="var(--good)" font-weight="700">✓ 架构特化绕过了 W=128 缓存错位</text>
+
+            <!-- Bottom: Why it fails for mainstream hybrids -->
+            <rect x="16" y="182" width="648" height="134" rx="10" fill="var(--surface)" stroke="var(--zombie-border)" stroke-width="1.5"/>
+            <text x="32" y="206" font-size="13.5" font-weight="800" fill="var(--zombie)">为什么 Bounded Replay 救不了主流 Hybrid 家族？</text>
+            <rect x="32" y="220" width="298" height="82" rx="8" fill="var(--linear-soft)" stroke="var(--linear-border)"/>
+            <text x="46" y="242" font-size="12.5" font-weight="700" fill="var(--linear)">Linear / GDN / KDA / Mamba（长程递推）</text>
+            <text x="46" y="262" font-size="12" fill="var(--text)">状态 S_t = f(S_{t-1}, x_t) 依赖完整历史，</text>
+            <text x="46" y="280" font-size="12" fill="var(--text)">无法局部重放恢复！丢锚点 = 从上一个点</text>
+            <text x="46" y="295" font-size="12" fill="var(--zombie)" font-weight="700">甚至 token 0 全量重算。</text>
+
+            <rect x="348" y="220" width="300" height="82" rx="8" fill="var(--swa-soft)" stroke="var(--swa-border)"/>
+            <text x="362" y="242" font-size="12.5" font-weight="700" fill="var(--swa)">大窗口 / 高占比 SWA（W = 1024 ~ 8192）</text>
+            <text x="362" y="262" font-size="12" fill="var(--text)">跨 L 层精确恢复的感受野扩张：</text>
+            <text x="362" y="281" font-size="12" fill="var(--text)" class="mono" font-weight="700">R_exact = 1 + L · (W - 1)</text>
+            <text x="362" y="297" font-size="11.5" fill="var(--text-secondary)">Gemma-4 / Gemma-2 / Llama-4 必须缓存 SWA</text>
+          </svg>
+        `
+      }
+    ];
+
+    let activeSchemeId = SCHEMES[2].id; // Default to SGLang Unified LRU (most striking contrast!)
+
+    function renderSchemeTabs() {
+      const wrap = document.getElementById('schemeTabs');
+      wrap.innerHTML = SCHEMES.map(s => `
+        <button class="tab-btn ${s.id === activeSchemeId ? 'active' : ''}" data-scheme="${s.id}" type="button">
+          <span class="tab-dot" style="background:${s.dot}"></span>${s.short}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeSchemeId = btn.dataset.scheme;
+          renderSchemeTabs();
+          renderActiveScheme();
+        });
+      });
+    }
+
+    function renderActiveScheme() {
+      const s = SCHEMES.find(x => x.id === activeSchemeId);
+      document.getElementById('archDiagramTitle').textContent = s.title;
+      const badge = document.getElementById('archDiagramBadge');
+      badge.textContent = s.badge;
+      badge.className = 'pill ' + s.badgeClass;
+      document.getElementById('archSvgContainer').innerHTML = s.drawSvg();
+
+      document.getElementById('archDetailPane').innerHTML = `
+        <div class="info-box">
+          <h4>物理显存机制</h4>
+          <p>${s.phys}</p>
+        </div>
+        <div class="info-box">
+          <h4>逻辑淘汰策略</h4>
+          <p>${s.logic}</p>
+        </div>
+        <div class="info-box">
+          <h4>适用范围 &amp; 源码锚点</h4>
+          <p style="margin-bottom:7px;">${s.scope}</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${s.code.map(c => `<span class="code-ref">${c}</span>`).join('')}
+          </div>
+        </div>
+        <div class="info-box danger">
+          <h4>实证暴露的结构性缺陷</h4>
+          <ul>${s.flaws.map(f => `<li>${f}</li>`).join('')}</ul>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 2. Interactive Coupling Simulator (Tree + HBM + Step Playback + Click What-If)
+    // =========================================================================
+    // Unified tree topology (7 nodes):
+    // n0 (root sys prompt 24K)
+    //  ├─ n1 (shared agent context 40K, fork hub fanout=3)
+    //  │   ├─ n2 (branch A mid 36K) -> n4 (branch A leaf 18K)
+    //  │   ├─ n3 (branch B leaf 28K)
+    //  │   └─ n5 (branch C leaf 22K)
+    //  └─ n6 (cold session 64K leaf)
+    const TREE_LAYOUT = [
+      { id: 'n0', parent: null, x: 265, y: 14,  w: 164, h: 48, label: 'System + Tools', tokens: 24000, depth: 24000, fanout: 4 },
+      { id: 'n1', parent: 'n0', x: 108, y: 94,  w: 178, h: 48, label: '共享分支主干 (Fork)', tokens: 34000, depth: 58000, fanout: 3 },
+      { id: 'n6', parent: 'n0', x: 452, y: 94,  w: 174, h: 48, label: '冷会话长链 (Cold)', tokens: 64000, depth: 88000, fanout: 1 },
+      { id: 'n2', parent: 'n1', x: 12,  y: 178, w: 162, h: 48, label: '子代理 A 中段', tokens: 36000, depth: 94000, fanout: 1 },
+      { id: 'n3', parent: 'n1', x: 186, y: 178, w: 152, h: 48, label: '子代理 B 尾部', tokens: 28000, depth: 86000, fanout: 1 },
+      { id: 'n5', parent: 'n1', x: 350, y: 178, w: 152, h: 48, label: '子代理 C 尾部', tokens: 22000, depth: 80000, fanout: 1 },
+      { id: 'n4', parent: 'n2', x: 12,  y: 262, w: 162, h: 48, label: '子代理 A 尾部', tokens: 18000, depth: 112000, fanout: 1 }
+    ];
+
+    const SCENARIOS = [
+      {
+        id: 'swa_spiral',
+        name: 'SWA 死亡螺旋 (Gemma-4 S3)',
+        dot: '#dc2626',
+        family: 'SWA',
+        poolMode: 'unified',
+        tag: 'ChainAllocator + short-first LRU · 1 SWA tok = 10 Full tok',
+        steps: [
+          {
+            title: 'Step 0 · 稳态初始前缀树（高复用健康状态）',
+            desc: '共享显存池已接近满载：Full KV 缓存多条 Agent 分支，SWA 守住分支和尾部的连续 W=1024 窗口（以及中段残留 SWA）。当前有效命中率健康，僵尸比例 0%。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'present', t: 't=115s' },
+              n2: { full: 'live', aux: 'present', t: 't=98s (中段冗余)' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'live', aux: 'present', t: 't=108s' },
+              n5: { full: 'live', aux: 'present', t: 't=104s' },
+              n6: { full: 'live', aux: 'present', t: 't=20s (冷)' }
+            },
+            hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
+            metrics: [
+              { lbl: '有效命中率', val: '68%', color: 'var(--good)' },
+              { lbl: '僵尸 Full KV', val: '0%', color: 'var(--good)' },
+              { lbl: 'SWA 占用', val: '38%', color: 'var(--swa)' }
+            ],
+            queue: '<b>当前池状态：</b>剩余总空隙约 <code>250 MiB</code>（6%）。注意：冷会话 <code>n6</code> 早已冷掉（t=20s），且 <code>n2</code> 中段 SWA 属于非尾窗冗余。'
+          },
+          {
+            title: 'Step 1 · 新 8K Chunk 到来 → 触发不对称 short={SWA}',
+            desc: '新请求申请 1 个 8K Chunk：Full 仅需 80 MiB（<250 MiB，放得下），但 SWA 需要 800 MiB（>250 MiB，放不下！）。于是 _reclaim() 判定只有 WINDOW 进入 Stage 1 的 short 集合。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'present', t: 't=115s' },
+              n2: { full: 'live', aux: 'present', t: 't=98s' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'live', aux: 'present', t: 't=108s' },
+              n5: { full: 'live', aux: 'present', t: 't=104s' },
+              n6: { full: 'live', aux: 'target', t: 't=20s → 将剥离 SWA' }
+            },
+            hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
+            metrics: [
+              { lbl: 'Full 需求', val: '80 MiB ✓', color: 'var(--full)' },
+              { lbl: 'SWA 需求', val: '800 MiB ✗', color: 'var(--zombie)' },
+              { lbl: '进入 short', val: '{SWA}', color: 'var(--zombie)' }
+            ],
+            queue: '<b>_reclaim() 决策：</b><code>short = {WINDOW_1023}</code> → 规则强迫先在 SWA 链表内部按 LRU 疯狂剥离 SWA，<b>哪怕冷 Full 叶子就在旁边也绝不动 Full 1 字节！</b>'
+          },
+          {
+            title: 'Step 2 · 剥离 SWA 留墓碑 → 第一批僵尸 Full KV 诞生',
+            desc: 'SWA 链表的最老节点 n6、n2、n5、n4 的 SWA 接连被剥离（变为墓碑 🪦），但它们的 Full KV 纹丝不动！失去尾窗支撑的 n6、n2+n4、n5 的 Full KV 立刻变红沦为不可达僵尸。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'present', t: 't=115s' },
+              n2: { full: 'zombie', aux: 'tomb', t: '🪦 SWA 已剥' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'zombie', aux: 'tomb', t: '🪦 尾窗丢失' },
+              n5: { full: 'zombie', aux: 'tomb', t: '🪦 尾窗丢失' },
+              n6: { full: 'zombie', aux: 'tomb', t: '🪦 尾窗丢失' }
+            },
+            hbm: { aux: 19, fullLive: 32, fullZombie: 45, free: 4 },
+            metrics: [
+              { lbl: '僵尸 Full KV', val: '58% ↑', color: 'var(--zombie)' },
+              { lbl: 'SWA 萎缩至', val: '19% ↓', color: 'var(--tomb)' },
+              { lbl: '内部墓碑', val: '+4 处', color: 'var(--tomb)' }
+            ],
+            queue: '<b>关键恶化：</b>SWA 腾出的空间很快又被新请求的 Full KV 占走；而 45% 的总显存已被完全不可达的红色僵尸 Full KV 死死占坑！'
+          },
+          {
+            title: 'Step 3 · 棘轮自噬锁死（Full 98% : SWA 2%）+ Ghost Regret 雪崩',
+            desc: '几轮循环后，共享池边界被单向推死：僵尸 Full KV 膨胀至 94%–98.4%（365 万 tokens），SWA 被压到只剩 22K！当子代理 B/C 续轮到达时，撞上已被剥离的 n1/n3 墓碑，有效命中暴跌至 6.8%，229K 长前缀全量重算！',
+            nodes: {
+              n0: { full: 'zombie', aux: 'tomb', t: '🪦 根窗亦失' },
+              n1: { full: 'zombie', aux: 'tomb', t: '🪦 共享窗被删!' },
+              n2: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' },
+              n3: { full: 'zombie', aux: 'regret', t: '💥 撞墓碑重算!' },
+              n4: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' },
+              n5: { full: 'zombie', aux: 'regret', t: '💥 撞墓碑重算!' },
+              n6: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' }
+            },
+            hbm: { aux: 4, fullLive: 2, fullZombie: 94, free: 0 },
+            metrics: [
+              { lbl: '实测峰值僵尸', val: '98.42%', color: 'var(--zombie)' },
+              { lbl: '白盒有效命中', val: '6.83%', color: 'var(--zombie)' },
+              { lbl: '输出吞吐', val: '4.25 (-12×)', color: 'var(--zombie)' }
+            ],
+            queue: '<b>真实 H800 对应（Gemma-4 S3）：</b>单条请求 prompt=229,423、Full 命中 229,092、有效命中 <b>0</b>（墓碑仅在 18.3 秒前被 <code>UNIFIED:WINDOW_1023</code> 删掉）！'
+          }
+        ]
+      },
+      {
+        id: 'swa_joint',
+        name: 'Joint LRU 止血与盲区 (Gemma-4 S4)',
+        dot: '#0d9488',
+        family: 'SWA',
+        poolMode: 'unified',
+        tag: 'ChainAllocator + joint_lru · 纯时间戳混排（仅单 SWA）',
+        steps: [
+          {
+            title: 'Step 0 · 混合时间戳最小堆同时包含 Full 叶子与 SWA 节点',
+            desc: '开启 joint_lru 后，不再死磕 short 池！所有可淘汰 Full 叶子和 SWA 节点按访问时间排进同一个最小堆，冷会话 n6（t=20s）直接浮到堆顶。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'present', t: 't=78s (共享hub)' },
+              n2: { full: 'live', aux: 'present', t: 't=112s (中段冗余)' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'live', aux: 'present', t: 't=108s' },
+              n5: { full: 'live', aux: 'present', t: 't=104s' },
+              n6: { full: 'target', aux: 'target', t: 't=20s (堆顶!)' }
+            },
+            hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
+            metrics: [
+              { lbl: '堆顶候选', val: 'n6 (t=20s)', color: 'var(--good)' },
+              { lbl: '僵尸 Full KV', val: '0%', color: 'var(--good)' },
+              { lbl: 'Linear 支持', val: '禁用 ✗', color: 'var(--zombie)' }
+            ],
+            queue: '<b>堆排序（仅看时间）：</b><code>n6 Full(20s) &lt; n1 SWA(78s) &lt; n5(104s) &lt; n4(108s) &lt; n2冗余SWA(112s)</code>'
+          },
+          {
+            title: 'Step 1 · 先整叶删掉冷 Full 叶子 n6 → 止住死亡螺旋',
+            desc: '弹出堆顶的冷 Full 叶子 n6 并整叶回收（同时释放其 Full 和 SWA），冷僵尸不会无限堆积，两池边界能够动态平衡，TTFT 大幅下降。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'target', t: 't=78s → 下一堆顶!' },
+              n2: { full: 'live', aux: 'present', t: 't=112s (中段冗余)' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'live', aux: 'present', t: 't=108s' },
+              n5: { full: 'live', aux: 'present', t: 't=104s' },
+              n6: { full: 'evicted', aux: 'evicted', t: '已整叶释放 ✓' }
+            },
+            hbm: { aux: 33, fullLive: 44, fullZombie: 0, free: 23 },
+            metrics: [
+              { lbl: '官方命中率', val: '79.33%', color: 'var(--good)' },
+              { lbl: 'TTFT P50', val: '1.43s', color: 'var(--good)' },
+              { lbl: '释放空间', val: '+17% ✓', color: 'var(--good)' }
+            ],
+            queue: '<b>但隐患浮现：</b>如果还需要更多空间，堆顶轮到 <code>n1 SWA (t=78s)</code>——尽管 <code>n1</code> 是 <code>fanout=3</code> 的共享枢纽，而 <code>n2</code> 是代价≈0 的中段冗余 SWA（t=112s）！'
+          },
+          {
+            title: 'Step 2 · 时间戳盲区：错删高扇出 SWA + collapse_leaves=False 仍留僵尸',
+            desc: '因为纯看时间戳，joint_lru 跳过代价≈0 的 n2 中段 SWA，反去剥离更早访问的分支 SWA（且硬编码 collapse_leaves=False 不删对应 Full KV），导致 S4 仍有 2,980 次内部墓碑（最高 fanout=20）和 12.8% 峰值僵尸。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: 't=120s' },
+              n1: { full: 'live', aux: 'tomb', t: '🪦 共享窗被剥!' },
+              n2: { full: 'live', aux: 'present', t: 't=112s (白占800MB)' },
+              n3: { full: 'live', aux: 'present', t: 't=110s' },
+              n4: { full: 'live', aux: 'present', t: 't=108s' },
+              n5: { full: 'zombie', aux: 'tomb', t: '🪦 未删Full留僵尸' },
+              n6: { full: 'evicted', aux: 'evicted', t: '已释放' }
+            },
+            hbm: { aux: 34, fullLive: 51, fullZombie: 12, free: 3 },
+            metrics: [
+              { lbl: 'S4 内部墓碑', val: '2,980 次', color: 'var(--tomb)' },
+              { lbl: '峰值僵尸 KV', val: '12.83%', color: 'var(--tomb)' },
+              { lbl: '输出吞吐', val: '31.7 vs 51.0', color: 'var(--zombie)' }
+            ],
+            queue: '<b>S4 残余病灶：</b>① 无视 10:1 字节差与中段冗余；② 无视子树扇出（fanout≤20）；③ 剥离 SWA 不收割僵尸；④ 完全不支持 Linear/GDN 模型。'
+          }
+        ]
+      },
+      {
+        id: 'linear_dilemma',
+        name: 'Linear 两难与扇出盲区 (Qwen3.8)',
+        dot: '#7c3aed',
+        family: 'LINEAR',
+        poolMode: 'unified',
+        tag: 'Qwen3.8-27B · 1 Mamba 槽 = 73.4 MiB/卡 = 2,349 Full tok',
+        steps: [
+          {
+            title: 'Step 0 · 默认 level=2：只在 Decode 末尾落 1 槽 → Fork 灾难',
+            desc: 'SGLang 默认 level=2 只在整条请求 Decode 结束时存 1 个 Mamba 状态，不在 Prompt-End（如 n1 处）存检查点。当子代理在 n1 分叉（或剥离 <think>）时，无法从深处倒推，Full 命中 58K（实测最高 203K）被迫清零重算！',
+            nodes: {
+              n0: { full: 'live', aux: 'none', t: '无 Mamba 槽' },
+              n1: { full: 'live', aux: 'regret', t: '💥 Fork 缺检查点!' },
+              n2: { full: 'live', aux: 'none', t: '无 Mamba 槽' },
+              n3: { full: 'live', aux: 'none', t: '等待重建' },
+              n4: { full: 'live', aux: 'present', t: '仅末尾存 1 槽' },
+              n5: { full: 'live', aux: 'none', t: '等待重建' },
+              n6: { full: 'live', aux: 'present', t: '末尾存 1 槽' }
+            },
+            hbm: { aux: 8, fullLive: 76, fullZombie: 0, free: 16 },
+            metrics: [
+              { lbl: 'Mamba 槽数', val: '~12 槽 (省)', color: 'var(--good)' },
+              { lbl: 'Fork 重算占比', val: '10.7–14.7%', color: 'var(--zombie)' },
+              { lbl: '单次最大清零', val: '203,058 tok', color: 'var(--zombie)' }
+            ],
+            queue: '<b>level=2 死穴：</b>单向递推状态不可回滚，<code>n4</code> 处的槽救不了 <code>n1</code> 处的分叉 → <code>NEVER_CHECKPOINTED_FORK</code> 占全部失配 >99%。'
+          },
+          {
+            title: 'Step 1 · 切换 level=3：每 8K Chunk 全存 → 显存税 +28.7% 撑爆槽位',
+            desc: '为了消除 Fork 穿透，打开 --hybrid-cache-checkpoints-level 3：每 8K chunk 都落 1 个 73.4 MiB/卡 的 Mamba 槽！树上瞬间挂满 90–134 个 Mamba 槽（占去 ~17 GB），迫使统一池频繁驱逐内部 Mamba 节点。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: '槽 #1 (24K)' },
+              n1: { full: 'live', aux: 'target', t: '槽 #2 (58K·fan=3)' },
+              n2: { full: 'live', aux: 'present', t: '槽 #3 (94K)' },
+              n3: { full: 'live', aux: 'present', t: '槽 #4 (86K)' },
+              n4: { full: 'live', aux: 'present', t: '槽 #5 (112K)' },
+              n5: { full: 'live', aux: 'present', t: '槽 #6 (80K)' },
+              n6: { full: 'live', aux: 'present', t: '槽 #7 (88K·单链)' }
+            },
+            hbm: { aux: 38, fullLive: 60, fullZombie: 0, free: 2 },
+            metrics: [
+              { lbl: 'Mamba 槽暴增', val: '129–134 槽', color: 'var(--tomb)' },
+              { lbl: '显存税', val: '+28.7%', color: 'var(--tomb)' },
+              { lbl: 'Fork 穿透', val: '大幅下降 ✓', color: 'var(--good)' }
+            ],
+            queue: '<b>FlashStates (state_cost) 算分盲区：</b><code>n1</code> 距父槽 <code>34K</code>（<code>fanout=3</code>，真实保护 3×34K=102K），<code>n6</code> 距父槽 <code>64K</code>（单链 <code>fanout=1</code>）。因为 <code>state_cost</code> 不算扇出，认为 <code>34K &lt; 64K</code> → <b>选中淘汰 n1！</b>'
+          },
+          {
+            title: 'Step 2 · state_cost 误删共享枢纽 n1 + 删后不收割僵尸 Full KV',
+            desc: 'n1 的 Mamba 槽被淘汰成墓碑，而 n6（冷单链）被保下；同时失去底层锚点的子树 Full KV 变成僵尸占着 HBM（G3-L3 峰值 42.66%，G4-L3 峰值 11.07%）。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: '槽 #1 (24K)' },
+              n1: { full: 'live', aux: 'tomb', t: '🪦 共享槽被误删!' },
+              n2: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸 Full' },
+              n3: { full: 'live', aux: 'present', t: '槽 #4 (86K)' },
+              n4: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸 Full' },
+              n5: { full: 'live', aux: 'present', t: '槽 #6 (80K)' },
+              n6: { full: 'live', aux: 'present', t: '单链反而保留' }
+            },
+            hbm: { aux: 28, fullLive: 46, fullZombie: 24, free: 2 },
+            metrics: [
+              { lbl: '内部墓碑数', val: '508–736 次', color: 'var(--zombie)' },
+              { lbl: 'G3-L3 僵尸峰值', val: '42.66%', color: 'var(--zombie)' },
+              { lbl: 'G4-L3 僵尸峰值', val: '11.07%', color: 'var(--tomb)' }
+            ],
+            queue: '<b>随后发生（G4-L3 真实日志）：</b>在 <code>33.8K</code> 共享节点被删后仅 <b>6.27s</b> 和 <b>17.67s</b>，两条子请求连续到达，全部命中墓碑退回 0（<code>EVICTED_TOMBSTONE</code> 占总失配 <b>76.2%</b>）！'
+          }
+        ]
+      },
+      {
+        id: 'insight_coupling',
+        name: 'Insight：跨 Cache 耦合视角（理想对照）',
+        dot: '#059669',
+        family: 'HYBRID',
+        poolMode: 'unified',
+        tag: '可达性闭包 + 拓扑扇出 + 单位字节统一排序 (ΔC / ΔB)',
+        steps: [
+          {
+            title: 'Step 0 · 将异构节点统一映射到“跨 Cache 耦合依赖图”',
+            desc: '不再割裂为“各池硬砍”或“纯时间戳”，而是把每个可淘汰动作视为一个可达性闭包 C(a)，按每字节释放引发的真实重算损失 ΔC(C(a)) / ΔB(C(a)) 在同一把尺子上排序。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: '高扇出保护 ★' },
+              n1: { full: 'live', aux: 'present', t: 'fan=3 · ΔC/ΔB 极高 ★' },
+              n2: { full: 'live', aux: 'target', t: 'SWA中段: ΔC≈0 / ΔB大' },
+              n3: { full: 'live', aux: 'present', t: '活跃尾部' },
+              n4: { full: 'live', aux: 'present', t: '活跃尾部' },
+              n5: { full: 'live', aux: 'present', t: '活跃尾部' },
+              n6: { full: 'target', aux: 'target', t: '冷闭包: ΔC/ΔB 极低' }
+            },
+            hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
+            metrics: [
+              { lbl: '僵尸 Full KV', val: '0% (不变量)', color: 'var(--good)' },
+              { lbl: '共享枢纽 n1', val: '高分保护 ★', color: 'var(--good)' },
+              { lbl: '跨池边界', val: '边际均衡', color: 'var(--good)' }
+            ],
+            queue: '<b>统一排序结果（低性价比优先淘汰）：</b>① SWA 中段冗余 <code>n2</code>（ΔC≈0, 释 10× 字节）→ ② 冷闭包 <code>n6</code>（Aux+Full 原子打包收割）→ ③ 共享枢纽 <code>n1</code>（fanout×重算极高，坚决保留）。'
+          },
+          {
+            title: 'Step 1 · 零僵尸原子收割 &amp; 优先回收冗余 Aux → 彻底解放共享池',
+            desc: '先收割代价≈0 的中段冗余 SWA（若为 SWA 模型），再将冷会话 n6 的 Aux 与失去支撑的 Full KV 打包原子回收——零僵尸残留、绝不误删高扇出枢纽 n1，两池边界随负载自动收敛到边际均衡。',
+            nodes: {
+              n0: { full: 'live', aux: 'present', t: '完整保留 ★' },
+              n1: { full: 'live', aux: 'present', t: '共享锚点存活 ★' },
+              n2: { full: 'live', aux: 'none', t: '仅清冗余中段 ✓' },
+              n3: { full: 'live', aux: 'present', t: '完整复用 ✓' },
+              n4: { full: 'live', aux: 'present', t: '尾窗完好复用 ✓' },
+              n5: { full: 'live', aux: 'present', t: '完整复用 ✓' },
+              n6: { full: 'evicted', aux: 'evicted', t: '闭包原子收割 ✓' }
+            },
+            hbm: { aux: 24, fullLive: 46, fullZombie: 0, free: 30 },
+            metrics: [
+              { lbl: '僵尸 Full KV', val: '0.0%', color: 'var(--good)' },
+              { lbl: '可用净空间', val: '+24% 干净释放', color: 'var(--good)' },
+              { lbl: '适用模型', val: 'Linear + SWA', color: 'var(--good)' }
+            ],
+            queue: '<b>核心 Insight 闭环：</b>① <b>可达性闭包</b>消灭 42.7%–98.4% 僵尸；② <b>拓扑扇出</b>消灭共享节点 Ghost Regret；③ <b>ΔC/ΔB 跨池比价</b>让共享池边界自动最优，Linear 与 SWA 用同一套原理统一！'
+          }
+        ]
+      }
+    ];
+
+    let activeScenarioIdx = 0;
+    let activeStepIdx = 0;
+    let selectedNodeId = 'n1';
+    let playTimer = null;
+
+    function stopPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        document.getElementById('simPlayBtn').textContent = '▶ 自动演示';
+      }
+    }
+
+    function renderScenarioTabs() {
+      const wrap = document.getElementById('scenarioTabs');
+      wrap.innerHTML = SCENARIOS.map((sc, idx) => `
+        <button class="tab-btn ${idx === activeScenarioIdx ? 'active' : ''}" data-sc="${idx}" type="button" style="padding:6px 11px;font-size:12.5px;">
+          <span class="tab-dot" style="background:${sc.dot}"></span>${sc.name}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopPlay();
+          activeScenarioIdx = Number(btn.dataset.sc);
+          activeStepIdx = 0;
+          renderScenarioTabs();
+          renderSimulator();
+        });
+      });
+    }
+
+    function getDescendants(id) {
+      const res = [];
+      const stack = [id];
+      while (stack.length) {
+        const cur = stack.pop();
+        for (const n of TREE_LAYOUT) {
+          if (n.parent === cur) {
+            res.push(n.id);
+            stack.push(n.id);
+          }
+        }
+      }
+      return res;
+    }
+
+    function computeWhatIf(nodeId, family) {
+      const node = TREE_LAYOUT.find(n => n.id === nodeId);
+      const isSwa = family === 'SWA';
+      const isLinear = family === 'LINEAR';
+      const isLeaf = !TREE_LAYOUT.some(n => n.parent === nodeId);
+      const descIds = getDescendants(nodeId);
+
+      // Compute orphaned tokens & recompute impact when evicting ONLY this node's Aux anchor
+      let orphanedFullTokens = 0;
+      let impactedNodes = [];
+      let auxBytesMB = 0;
+      let fullBytesMB = 0;
+      let recomputeTokens = 0;
+      let note = '';
+
+      if (isSwa) {
+        // Gemma-4 TP=2 per GPU: Full = 10 KiB/tok, SWA = 100 KiB/tok
+        fullBytesMB = (node.tokens * 10240) / (1024 * 1024);
+        auxBytesMB = (Math.min(node.tokens, 8192) * 102400) / (1024 * 1024);
+        if (nodeId === 'n2') {
+          // Non-terminal SWA middle segment (n4 holds the tail window!)
+          orphanedFullTokens = 0;
+          recomputeTokens = 0;
+          impactedNodes = [];
+          note = '这是典型的<strong>SWA 中段冗余节点</strong>：尾部节点 <code>n4</code> 仍持有连续 W=1024 滑窗，删掉 <code>n2</code> 的 SWA 不破坏下游主链续轮（ΔC ≈ 0），却能立刻白赚极贵的 10× SWA 显存！';
+        } else if (isLeaf) {
+          orphanedFullTokens = node.tokens;
+          recomputeTokens = node.depth;
+          impactedNodes = [nodeId];
+          note = `删掉叶子 <code>${nodeId}</code> 的尾窗 SWA 会导致该链末尾失去连续 W 窗口：若不联动清理，其 ${node.tokens.toLocaleString()} Full KV 立刻变僵尸，下次续轮需重算最多 ${node.depth.toLocaleString()} tokens。`;
+        } else {
+          // Fork hub n1 or root n0
+          orphanedFullTokens = node.tokens;
+          recomputeTokens = node.depth * node.fanout;
+          impactedNodes = [nodeId, ...descIds];
+          note = `高风险共享枢纽（<code>fanout=${node.fanout}</code>）！删掉此处 SWA 窗口虽不影响已有深叶子续轮，但任何从此处新分叉的 Sub-Agent 都会丢失窗口，总潜在分叉重算代价达 ${node.fanout} × ${(node.depth/1000).toFixed(0)}K！`;
+        }
+      } else {
+        // Linear/GDN (Qwen3.8 TP=2 per GPU: Full = 32 KiB/tok, Mamba = 73.41 MiB/slot)
+        fullBytesMB = (node.tokens * 32768) / (1024 * 1024);
+        auxBytesMB = 73.41;
+        if (isLeaf) {
+          orphanedFullTokens = node.tokens;
+          recomputeTokens = node.tokens;
+          impactedNodes = [nodeId];
+          note = `叶子 <code>${nodeId}</code> 下方无更深 Mamba 锚点：一旦删掉其 73.4 MiB 槽位，这 ${node.tokens.toLocaleString()} 个 Full KV（${fullBytesMB.toFixed(0)} MiB）立刻沦为<strong>严格不可达僵尸</strong>，应打包原子收割。`;
+        } else {
+          // Internal hub
+          orphanedFullTokens = node.tokens;
+          recomputeTokens = node.tokens * node.fanout;
+          impactedNodes = [nodeId, ...descIds];
+          note = `<strong>高扇出共享锚点（fanout=${node.fanout}）</strong>！仅占 1 槽（73.4 MiB ≈ 2,349 Full tok），却同时为下游 ${node.fanout} 条分支省去各自重算 ${(node.tokens/1000).toFixed(0)}K tokens（合计 ${(recomputeTokens/1000).toFixed(0)}K）。FlashStates 忽略扇出极易误删它！`;
+        }
+      }
+      return { node, orphanedFullTokens, impactedNodes, auxBytesMB, fullBytesMB, recomputeTokens, note, isSwa };
+    }
+
+    function renderSimulator() {
+      const sc = SCENARIOS[activeScenarioIdx];
+      const st = sc.steps[activeStepIdx];
+
+      document.getElementById('simModeTag').textContent = sc.tag;
+      document.getElementById('simPrevBtn').disabled = activeStepIdx === 0;
+      document.getElementById('simNextBtn').disabled = activeStepIdx === sc.steps.length - 1;
+
+      // Timeline
+      const tl = document.getElementById('stepTimeline');
+      tl.innerHTML = sc.steps.map((_, i) => {
+        let cls = 'step-pill';
+        if (i < activeStepIdx) cls += ' done';
+        else if (i === activeStepIdx) cls += sc.id === 'insight_coupling' ? ' good-active' : ' active';
+        return `<div class="${cls}" data-step="${i}" title="跳到 Step ${i}"></div>`;
+      }).join('');
+      tl.querySelectorAll('.step-pill').forEach(el => {
+        el.addEventListener('click', () => {
+          stopPlay();
+          activeStepIdx = Number(el.dataset.step);
+          renderSimulator();
+        });
+      });
+
+      document.getElementById('stepTitle').textContent = st.title;
+      document.getElementById('stepCounter').textContent = `Step ${activeStepIdx + 1} / ${sc.steps.length}`;
+      document.getElementById('stepDesc').textContent = st.desc;
+
+      // HBM Bar
+      const auxCls = sc.family === 'LINEAR' ? 'aux-linear' : 'aux-swa';
+      const auxName = sc.family === 'LINEAR' ? 'Linear State' : (sc.family === 'SWA' ? 'SWA Window' : 'Aux Anchor');
+      document.getElementById('hbmCapLabel').textContent = sc.family === 'LINEAR' ? 'Qwen3.8 TP=2 共享池' : (sc.family === 'SWA' ? 'Gemma-4 TP=2 · 36.5 GB/卡' : '统一共享显存池');
+      document.getElementById('hbmBar').innerHTML = `
+        <div class="hbm-seg ${auxCls}" style="width:${st.hbm.aux}%">${st.hbm.aux >= 11 ? auxName + ' ' + st.hbm.aux + '%' : ''}</div>
+        <div class="hbm-seg free" style="width:${st.hbm.free}%">${st.hbm.free >= 10 ? '空闲 ' + st.hbm.free + '%' : ''}</div>
+        <div class="hbm-seg full-zombie ${st.hbm.fullZombie > 30 ? 'zombie-pulse' : ''}" style="width:${st.hbm.fullZombie}%">${st.hbm.fullZombie >= 14 ? '僵尸 Full ' + st.hbm.fullZombie + '%' : ''}</div>
+        <div class="hbm-seg full-live" style="width:${st.hbm.fullLive}%">${st.hbm.fullLive >= 14 ? '有效 Full ' + st.hbm.fullLive + '%' : ''}</div>
+      `;
+      document.getElementById('hbmLegend').innerHTML = `
+        <span class="legend-item"><span class="swatch" style="background:var(--${sc.family === 'LINEAR' ? 'linear' : 'swa'})"></span>${auxName} (${st.hbm.aux}%)</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--full)"></span>有效 Full KV (${st.hbm.fullLive}%)</span>
+        <span class="legend-item"><span class="swatch zombie-pat"></span>僵尸 Full KV (${st.hbm.fullZombie}%)</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--bg-subtle);border:1px solid var(--border-strong)"></span>可用空闲 (${st.hbm.free}%)</span>
+      `;
+
+      document.getElementById('simMetrics').innerHTML = st.metrics.map(m => `
+        <div class="mini-m">
+          <div class="lbl">${m.lbl}</div>
+          <div class="val num" style="color:${m.color}">${m.val}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('simQueueBox').innerHTML = `<p style="font-size:12.5px;color:var(--text);">${st.queue}</p>`;
+
+      // Tree SVG
+      const whatIf = computeWhatIf(selectedNodeId, sc.family === 'HYBRID' ? 'LINEAR' : sc.family);
+      const edgesSvg = TREE_LAYOUT.filter(n => n.parent).map(n => {
+        const p = TREE_LAYOUT.find(x => x.id === n.parent);
+        const x1 = p.x + p.w / 2, y1 = p.y + p.h;
+        const x2 = n.x + n.w / 2, y2 = n.y;
+        const midY = (y1 + y2) / 2;
+        const nState = st.nodes[n.id];
+        const stroke = nState.full === 'zombie' ? 'var(--zombie)' : (nState.full === 'evicted' ? 'var(--border)' : 'var(--border-strong)');
+        const dash = nState.full === 'evicted' ? '4 4' : (nState.full === 'zombie' ? '5 3' : '');
+        return `<path d="M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${nState.full === 'zombie' ? 2.2 : 1.7}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+      }).join('');
+
+      const nodesSvg = TREE_LAYOUT.map(n => {
+        const ns = st.nodes[n.id];
+        const isSel = n.id === selectedNodeId;
+        let fill = 'var(--full-soft)', stroke = 'var(--full-border)', titleColor = 'var(--text)';
+        if (ns.full === 'zombie') { fill = 'url(#simZombiePat)'; stroke = 'var(--zombie)'; titleColor = 'var(--zombie)'; }
+        else if (ns.full === 'evicted') { fill = 'var(--bg-subtle)'; stroke = 'var(--border)'; titleColor = 'var(--text-muted)'; }
+        else if (ns.full === 'target') { fill = 'var(--tomb-soft)'; stroke = 'var(--tomb)'; }
+
+        // Aux pill on top-right of node
+        let auxText = '', auxBg = '', auxFg = '#fff';
+        if (ns.aux === 'present') {
+          auxText = sc.family === 'SWA' ? 'SWA✓' : 'AUX✓';
+          auxBg = sc.family === 'SWA' ? 'var(--swa)' : 'var(--linear)';
+        } else if (ns.aux === 'tomb') {
+          auxText = '🪦墓碑';
+          auxBg = 'var(--tomb)';
+        } else if (ns.aux === 'regret') {
+          auxText = '💥穿透';
+          auxBg = 'var(--zombie)';
+        } else if (ns.aux === 'target') {
+          auxText = '⚠待删';
+          auxBg = 'var(--tomb)';
+        } else if (ns.aux === 'none') {
+          auxText = '无锚点';
+          auxBg = 'var(--border-strong)';
+          auxFg = 'var(--text)';
+        }
+
+        const selRing = isSel
+          ? `<rect x="${n.x - 4}" y="${n.y - 4}" width="${n.w + 8}" height="${n.h + 8}" rx="11" fill="none" stroke="var(--text)" stroke-width="2" stroke-dasharray="4 3"/>`
+          : '';
+
+        return `
+          <g class="tree-node-g" data-node="${n.id}">
+            ${selRing}
+            <rect class="node-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${ns.full === 'zombie' ? 2 : 1.5}" ${ns.full === 'evicted' ? 'stroke-dasharray="4 3" opacity="0.6"' : ''}/>
+            <text x="${n.x + 8}" y="${n.y + 18}" font-size="11.5" font-weight="700" fill="${titleColor}">${n.label}</text>
+            <text x="${n.x + 8}" y="${n.y + 36}" font-size="10.5" fill="var(--text-secondary)" class="mono">${(n.tokens/1000).toFixed(0)}K · ${ns.t}</text>
+            ${auxText ? `
+              <rect x="${n.x + n.w - 46}" y="${n.y - 9}" width="44" height="17" rx="5" fill="${auxBg}"/>
+              <text x="${n.x + n.w - 24}" y="${n.y + 3}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${auxFg}">${auxText}</text>
+            ` : ''}
+          </g>
+        `;
+      }).join('');
+
+      document.getElementById('simTreeSvgWrap').innerHTML = `
+        <svg viewBox="0 0 640 326" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="simZombiePat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="8" height="8" fill="var(--zombie-soft)"/>
+              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--zombie-border)" stroke-width="2.5"/>
+            </pattern>
+          </defs>
+          ${edgesSvg}
+          ${nodesSvg}
+        </svg>
+      `;
+
+      document.getElementById('simTreeSvgWrap').querySelectorAll('.tree-node-g').forEach(g => {
+        g.addEventListener('click', () => {
+          selectedNodeId = g.dataset.node;
+          renderSimulator();
+        });
+      });
+
+      // Render What-If panel
+      document.getElementById('whatIfPanel').innerHTML = `
+        <div class="head">
+          <span>🔍 假设探针：若单独淘汰节点 <code>${whatIf.node.id} · ${whatIf.node.label}</code> 的 Aux 锚点</span>
+          <span class="pill ${whatIf.recomputeTokens === 0 ? 'good' : 'zombie'}" style="padding:2px 8px;font-size:11px;">
+            fanout=${whatIf.node.fanout} · 预期重算 ${(whatIf.recomputeTokens/1000).toFixed(0)}K tok
+          </span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:6px;font-size:12px;color:var(--text-secondary);">
+          <span>节点 Full KV：<b class="mono">${whatIf.fullBytesMB.toFixed(1)} MiB</b>（${(whatIf.node.tokens/1000).toFixed(0)}K tok）</span>
+          <span>Aux 占用：<b class="mono">${whatIf.auxBytesMB.toFixed(1)} MiB</b></span>
+          <span>直接孤立/受影响 Full：<b class="mono" style="color:var(--zombie)">${(whatIf.orphanedFullTokens/1000).toFixed(0)}K tok</b></span>
+        </div>
+        <div style="color:var(--text);">${whatIf.note}</div>
+      `;
+    }
+
+    document.getElementById('simPrevBtn').addEventListener('click', () => {
+      stopPlay();
+      if (activeStepIdx > 0) { activeStepIdx--; renderSimulator(); }
+    });
+    document.getElementById('simNextBtn').addEventListener('click', () => {
+      stopPlay();
+      const max = SCENARIOS[activeScenarioIdx].steps.length - 1;
+      if (activeStepIdx < max) { activeStepIdx++; renderSimulator(); }
+    });
+    document.getElementById('simResetBtn').addEventListener('click', () => {
+      stopPlay();
+      activeStepIdx = 0;
+      renderSimulator();
+    });
+    document.getElementById('simPlayBtn').addEventListener('click', () => {
+      if (playTimer) { stopPlay(); return; }
+      const sc = SCENARIOS[activeScenarioIdx];
+      if (activeStepIdx >= sc.steps.length - 1) activeStepIdx = 0;
+      renderSimulator();
+      document.getElementById('simPlayBtn').textContent = '⏸ 暂停';
+      playTimer = setInterval(() => {
+        const max = SCENARIOS[activeScenarioIdx].steps.length - 1;
+        if (activeStepIdx < max) {
+          activeStepIdx++;
+          renderSimulator();
+        } else {
+          stopPlay();
+        }
+      }, 2400);
+    });
+
+    // =========================================================================
+    // 3. Memory Asymmetry Calculator
+    // =========================================================================
+    let calcModel = 'gemma4'; // 'gemma4' | 'qwen38'
+    let calcState = {
+      N: 102400,
+      C: 16,
+      gemmaRatio: 0.80,
+      chunkSize: 8192,
+      qwenCkptInterval: 8192,
+      qwenStaticSlots: 266
+    };
+
+    function renderCalcTabs() {
+      const tabs = [
+        { id: 'gemma4', label: 'Gemma-4-26B-A4B-it (25×SWA + 5×Full · TP=2)', dot: '#0d9488' },
+        { id: 'qwen38', label: 'Qwen3.8-27B (48×GDN + 16×Full · TP=2)', dot: '#7c3aed' }
+      ];
+      const wrap = document.getElementById('calcModelTabs');
+      wrap.innerHTML = tabs.map(t => `
+        <button class="tab-btn ${calcModel === t.id ? 'active' : ''}" data-cm="${t.id}" type="button">
+          <span class="tab-dot" style="background:${t.dot}"></span>${t.label}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          calcModel = b.dataset.cm;
+          renderCalcTabs();
+          renderCalcControls();
+          updateCalcOutputs();
+        });
+      });
+    }
+
+    function renderCalcControls() {
+      const p3 = document.getElementById('calcParam3Group');
+      const p4 = document.getElementById('calcParam4Group');
+      const presets = document.getElementById('calcPresets');
+      if (calcModel === 'gemma4') {
+        p3.innerHTML = `
+          <div class="slider-row"><span>静态分池比例 <code>--swa-full-tokens-ratio</code></span><span class="mono" id="calcP3Val">${calcState.gemmaRatio.toFixed(2)}</span></div>
+          <input type="range" id="calcP3" min="0.05" max="0.80" step="0.05" value="${calcState.gemmaRatio}" />
+        `;
+        p4.innerHTML = `
+          <div class="slider-row"><span>单次 Prefill Chunk 长度</span><span class="mono" id="calcP4Val">${(calcState.chunkSize/1024).toFixed(0)}K tokens</span></div>
+          <input type="range" id="calcP4" min="2048" max="16384" step="2048" value="${calcState.chunkSize}" />
+        `;
+        presets.innerHTML = `
+          <button class="btn" type="button" data-pr="gemma_def">预设：S1 默认 (ratio=0.80)</button>
+          <button class="btn" type="button" data-pr="gemma_tun">预设：S2 人工调优 (ratio=0.10)</button>
+        `;
+        document.getElementById('calcP3').addEventListener('input', e => { calcState.gemmaRatio = Number(e.target.value); updateCalcOutputs(); });
+        document.getElementById('calcP4').addEventListener('input', e => { calcState.chunkSize = Number(e.target.value); updateCalcOutputs(); });
+        presets.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          calcState.gemmaRatio = b.dataset.pr === 'gemma_def' ? 0.80 : 0.10;
+          calcState.C = 32;
+          document.getElementById('calcC').value = 32;
+          document.getElementById('calcP3').value = calcState.gemmaRatio;
+          updateCalcOutputs();
+        }));
+      } else {
+        p3.innerHTML = `
+          <div class="slider-row"><span>Mamba 检查点间隔（<code>L3=8K</code> vs <code>L2≈整链</code>）</span><span class="mono" id="calcP3Val">${(calcState.qwenCkptInterval/1024).toFixed(0)}K tokens</span></div>
+          <input type="range" id="calcP3" min="4096" max="131072" step="4096" value="${calcState.qwenCkptInterval}" />
+        `;
+        p4.innerHTML = `
+          <div class="slider-row"><span>静态池预留 Mamba 槽位数</span><span class="mono" id="calcP4Val">${calcState.qwenStaticSlots} slots</span></div>
+          <input type="range" id="calcP4" min="64" max="320" step="16" value="${calcState.qwenStaticSlots}" />
+        `;
+        presets.innerHTML = `
+          <button class="btn" type="button" data-pr="qwen_l2">预设：G1/G3 level=2 (约 1 槽/链)</button>
+          <button class="btn" type="button" data-pr="qwen_l3">预设：G3-L3 level=3 (每 8K 存 1 槽)</button>
+        `;
+        document.getElementById('calcP3').addEventListener('input', e => { calcState.qwenCkptInterval = Number(e.target.value); updateCalcOutputs(); });
+        document.getElementById('calcP4').addEventListener('input', e => { calcState.qwenStaticSlots = Number(e.target.value); updateCalcOutputs(); });
+        presets.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          calcState.qwenCkptInterval = b.dataset.pr === 'qwen_l2' ? 102400 : 8192;
+          document.getElementById('calcP3').value = calcState.qwenCkptInterval;
+          updateCalcOutputs();
+        }));
+      }
+    }
+
+    function updateCalcOutputs() {
+      const N = calcState.N;
+      const C = calcState.C;
+      document.getElementById('calcNVal').textContent = N.toLocaleString() + ' tokens';
+      document.getElementById('calcCVal').textContent = C + ' trajectories';
+
+      if (calcModel === 'gemma4') {
+        document.getElementById('calcP3Val').textContent = calcState.gemmaRatio.toFixed(2);
+        document.getElementById('calcP4Val').textContent = (calcState.chunkSize / 1024).toFixed(0) + 'K tokens';
+
+        // Exact Gemma-4 TP=2 per GPU numbers (verified against server.log)
+        const fullB = 10240;     // 5 * 2 * 1 * 512 * 2 = 10 KiB/tok
+        const swaB = 102400;     // 25 * 2 * 4 * 256 * 2 = 100 KiB/tok
+        const totalPoolGB = 40.46;
+        const totalPoolB = totalPoolGB * 1024 ** 3;
+        const r = calcState.gemmaRatio;
+        // Static tokens: fullTokens * fullB + (fullTokens * r) * swaB = totalPoolB
+        const staticFullTok = Math.floor(totalPoolB / (fullB + r * swaB));
+        const staticSwaTok = Math.floor(staticFullTok * r);
+        const staticSwaSharePct = (staticSwaTok * swaB / totalPoolB) * 100;
+        const staticFullSharePct = 100 - staticSwaSharePct;
+        const staticMaxTraj = staticFullTok / N;
+
+        // Unified pool: 36.46 GB/GPU usable -> Full up to 3.82M if SWA only holds active C*1024
+        const unifiedPoolB = 36.46 * 1024 ** 3;
+        const activeSwaB = C * 1023 * swaB;
+        const unifiedRemFullTok = Math.max(0, Math.floor((unifiedPoolB - activeSwaB) / fullB));
+        const unifiedMaxTraj = unifiedRemFullTok / N;
+
+        const chunkFullMB = (calcState.chunkSize * fullB) / (1024 * 1024);
+        const chunkSwaMB = (calcState.chunkSize * swaB) / (1024 * 1024);
+
+        document.getElementById('calcUnitCards').innerHTML = `
+          <div class="unit-card" style="border-left:4px solid var(--full);">
+            <div style="font-size:12px;color:var(--text-muted);">Full Attention（5 层 · 单卡）</div>
+            <div class="unit-big num" style="color:var(--full);">10 KiB / tok</div>
+            <div style="font-size:12px;color:var(--text-secondary);">1 次 ${(calcState.chunkSize/1024).toFixed(0)}K Chunk = <b class="mono">${chunkFullMB.toFixed(0)} MiB</b><br/>${(N/1024).toFixed(0)}K 会话 Full KV = <b class="mono">${((N*fullB)/1024**3).toFixed(2)} GiB</b></div>
+          </div>
+          <div class="unit-card" style="border-left:4px solid var(--swa);">
+            <div style="font-size:12px;color:var(--text-muted);">SWA Attention（25 层 · 单卡）</div>
+            <div class="unit-big num" style="color:var(--swa);">100 KiB / tok <span style="font-size:14px;">(10×)</span></div>
+            <div style="font-size:12px;color:var(--text-secondary);">1 次 ${(calcState.chunkSize/1024).toFixed(0)}K Chunk = <b class="mono" style="color:var(--zombie)">${chunkSwaMB.toFixed(0)} MiB</b><br/>1 个 1023 窗 = <b class="mono">100 MiB</b>（≈ 10,230 Full tok）</div>
+          </div>
+        `;
+
+        document.getElementById('calcBarVisual').innerHTML = `
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">单卡 40.5 GB 显存池对比：静态分池 (ratio=${r.toFixed(2)}) vs 动态统一池</div>
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:3px;">
+              <span>静态分池：Full <b>${(staticFullTok/1e6).toFixed(2)}M tok</b>（仅装 <b>${staticMaxTraj.toFixed(1)}</b> 条 ${(N/1024).toFixed(0)}K 会话）</span>
+              <span class="mono">SWA 锁死 ${staticSwaSharePct.toFixed(1)}%</span>
+            </div>
+            <div class="hbm-bar" style="height:24px;">
+              <div class="hbm-seg full-live" style="width:${staticFullSharePct}%">${staticFullSharePct >= 14 ? 'Full ' + staticFullSharePct.toFixed(0) + '%' : ''}</div>
+              <div class="hbm-seg aux-swa" style="width:${staticSwaSharePct}%">${staticSwaSharePct >= 18 ? 'SWA 预留 ' + staticSwaSharePct.toFixed(0) + '% (' + (staticSwaTok/1e3).toFixed(0) + 'K)' : ''}</div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:3px;">
+              <span>统一共享池（仅保 ${C} 条活跃尾窗）：Full 可扩至 <b>${(unifiedRemFullTok/1e6).toFixed(2)}M tok</b>（可装 <b>${unifiedMaxTraj.toFixed(1)}</b> 条会话！）</span>
+              <span class="mono">活跃 SWA 仅 ${(activeSwaB/unifiedPoolB*100).toFixed(1)}%</span>
+            </div>
+            <div class="hbm-bar" style="height:24px;">
+              <div class="hbm-seg aux-swa" style="width:${Math.min(100, activeSwaB/unifiedPoolB*100)}%"></div>
+              <div class="hbm-seg full-live" style="width:${Math.max(0, 100 - activeSwaB/unifiedPoolB*100)}%">Full 动态可扩展空间 (${(100 - activeSwaB/unifiedPoolB*100).toFixed(1)}%)</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('calcFormulaBox').innerHTML = `
+<b>精确字节公式（Gemma-4-26B-A4B-it, TP=2, BF16=2B）：</b><br/>
+Full = 5L × 2(KV) × (2/2 heads) × 512d × 2B = <b>10,240 B/tok</b> (10 KiB)<br/>
+SWA  = 25L × 2(KV) × (8/2 heads) × 256d × 2B = <b>102,400 B/tok</b> (100 KiB)<br/>
+<span style="color:var(--text-muted)">→ 层数 5× 且单层 KV 宽 2× → 精确 10:1（与 SGLang 日志 entry_bytes 完全一致）</span>
+        `;
+
+        document.getElementById('calcInsightCallout').innerHTML = `
+          <h4>为什么这直接引发 Gemma-4 S3 死亡螺旋？</h4>
+          <p>一次 ${(calcState.chunkSize/1024).toFixed(0)}K Prefill 需要 <b>${chunkSwaMB.toFixed(0)} MiB SWA</b> 但只需 <b>${chunkFullMB.toFixed(0)} MiB Full</b>（10 倍差距）。稳态下只要空隙落在 ${chunkFullMB.toFixed(0)}–${chunkSwaMB.toFixed(0)} MiB 之间，就必然只有 SWA 触发 <code>short</code> 并疯狂自噬，把 Full KV 留成 98.4% 僵尸！</p>
+        `;
+      } else {
+        document.getElementById('calcP3Val').textContent = (calcState.qwenCkptInterval / 1024).toFixed(0) + 'K tokens';
+        document.getElementById('calcP4Val').textContent = calcState.qwenStaticSlots + ' slots';
+
+        // Exact Qwen3.8-27B TP=2 per GPU numbers (verified against server.log)
+        const fullB = 32768;        // 16 * 2 * (4/2) * 256 * 2 = 32 KiB/tok
+        const mambaSlotB = 76972032; // 73.41 MiB/slot/GPU (48 layers: FP32 24*128*128*4 + BF16 conv)
+        const equivFullTok = Math.round(mambaSlotB / fullB); // 2349
+        const slotsPerTraj = Math.max(1, Math.floor(N / calcState.qwenCkptInterval));
+        const totalSlotsNeeded = C * slotsPerTraj;
+        const taxPct = (slotsPerTraj * mambaSlotB) / (N * fullB) * 100;
+        const totalMambaGB = (totalSlotsNeeded * mambaSlotB) / 1024 ** 3;
+        const totalFullGB = (C * N * fullB) / 1024 ** 3;
+        const staticMambaGB = (calcState.qwenStaticSlots * mambaSlotB) / 1024 ** 3;
+        const staticUtilPct = Math.min(100, (totalSlotsNeeded / calcState.qwenStaticSlots) * 100);
+
+        document.getElementById('calcUnitCards').innerHTML = `
+          <div class="unit-card" style="border-left:4px solid var(--full);">
+            <div style="font-size:12px;color:var(--text-muted);">Full Attention（16 层 · 单卡）</div>
+            <div class="unit-big num" style="color:var(--full);">32 KiB / tok</div>
+            <div style="font-size:12px;color:var(--text-secondary);">${(N/1024).toFixed(0)}K 会话 Full KV = <b class="mono">${((N*fullB)/1024**3).toFixed(2)} GiB/卡</b><br/>${C} 条并发共需 <b class="mono">${totalFullGB.toFixed(1)} GiB/卡</b></div>
+          </div>
+          <div class="unit-card" style="border-left:4px solid var(--linear);">
+            <div style="font-size:12px;color:var(--text-muted);">GDN / Linear State（48 层 · 单卡）</div>
+            <div class="unit-big num" style="color:var(--linear);">73.41 MiB / 槽</div>
+            <div style="font-size:12px;color:var(--text-secondary);">1 槽 ≈ <b class="mono" style="color:var(--linear)">${equivFullTok.toLocaleString()} Full tok</b>（两卡 146.8 MiB）<br/>当前间隔税率：<b class="mono" style="color:${taxPct>15?'var(--zombie)':'var(--good)'}">+${taxPct.toFixed(1)}%</b> 额外显存</div>
+          </div>
+        `;
+
+        const sumGB = totalMambaGB + totalFullGB;
+        document.getElementById('calcBarVisual').innerHTML = `
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">${C} 条 ${(N/1024).toFixed(0)}K 会话的显存构成（每 ${(calcState.qwenCkptInterval/1024).toFixed(0)}K 存 1 槽 → 共 ${totalSlotsNeeded} 槽）</div>
+          <div style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:3px;">
+              <span>有效需求构成：Full <b>${totalFullGB.toFixed(1)} GiB</b> vs Mamba <b>${totalMambaGB.toFixed(1)} GiB</b>（单卡）</span>
+              <span class="mono">Mamba 占比 ${(totalMambaGB/sumGB*100).toFixed(1)}%</span>
+            </div>
+            <div class="hbm-bar" style="height:24px;">
+              <div class="hbm-seg aux-linear" style="width:${(totalMambaGB/sumGB*100).toFixed(1)}%">Mamba ${(totalMambaGB/sumGB*100).toFixed(0)}%</div>
+              <div class="hbm-seg full-live" style="width:${(totalFullGB/sumGB*100).toFixed(1)}%">Full KV ${(totalFullGB/sumGB*100).toFixed(0)}%</div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:3px;">
+              <span>静态 Mamba 池（预留 ${calcState.qwenStaticSlots} 槽 = <b>${staticMambaGB.toFixed(1)} GiB/卡</b>，两卡 ${(staticMambaGB*2).toFixed(1)} GiB）</span>
+              <span class="mono" style="color:${totalSlotsNeeded>calcState.qwenStaticSlots?'var(--zombie)':'var(--tomb)'}">
+                ${totalSlotsNeeded > calcState.qwenStaticSlots ? '溢出！触发内部墓碑' : '实际利用率 ' + staticUtilPct.toFixed(1) + '%'}
+              </span>
+            </div>
+            <div class="hbm-bar" style="height:24px;">
+              <div class="hbm-seg ${totalSlotsNeeded>calcState.qwenStaticSlots?'full-zombie':'aux-linear'}" style="width:${staticUtilPct}%">${staticUtilPct.toFixed(0)}% 已用</div>
+              <div class="hbm-seg free" style="width:${100-staticUtilPct}%">${100-staticUtilPct >= 15 ? '静态闲置 ' + (100-staticUtilPct).toFixed(0) + '%' : ''}</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('calcFormulaBox').innerHTML = `
+<b>精确字节公式（Qwen3.8-27B, TP=2, BF16 KV / FP32 SSM State）：</b><br/>
+Full  = 16L × 2(KV) × (4/2 heads) × 256d × 2B = <b>32,768 B/tok</b> (32 KiB)<br/>
+Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,972,032 B/slot</b> (73.41 MiB)<br/>
+<span style="color:var(--text-muted)">→ 1 个 Mamba 槽 = 76,972,032 / 32,768 = <b>2,349 Full tokens</b>（98.4% 是 FP32 状态矩阵）</span>
+        `;
+
+        document.getElementById('calcInsightCallout').innerHTML = `
+          <h4>为什么这直接制造了 level=2 vs level=3 两难？</h4>
+          <p>单槽高达 <b>73.4 MiB/卡（= 2,349 Full tok）</b>：<code>level=2</code>（只存 1 槽/链）虽然极省显存，但一旦在 Prompt-End 分叉就清零整条长前缀；<code>level=3</code>（每 8K 存 1 槽）则征收高达 <b>+28.7%</b> 的 Mamba 显存税，立刻把统一池挤爆并引发 508–736 次内部墓碑与 42.7% 僵尸 KV！</p>
+        `;
+      }
+    }
+
+    document.getElementById('calcN').addEventListener('input', e => { calcState.N = Number(e.target.value); updateCalcOutputs(); });
+    document.getElementById('calcC').addEventListener('input', e => { calcState.C = Number(e.target.value); updateCalcOutputs(); });
+
+    // =========================================================================
+    // 4. Four Core Insights
+    // =========================================================================
+    const INSIGHTS = [
+      {
+        num: 'INSIGHT 01',
+        color: 'var(--zombie)',
+        soft: 'var(--zombie-soft)',
+        title: '非对称可达性耦合（Reachability Coupling）：Full KV 离开 Aux 锚点即成“僵尸”',
+        lead: '纯 Transformer 前缀缓存是单调自洽的，但 Hybrid 模型中 Full KV 只有在对应位置存在有效 Aux 锚点（Linear 不可回滚状态 / SWA 连续 W 窗口）时才可复用。',
+        pills: [
+          { cls: 'zombie', txt: 'Gemma-4 S3 峰值 98.42% 僵尸 (365万 tok)' },
+          { cls: 'linear', txt: 'Qwen3.8 G3-L3 峰值 42.66% 僵尸 (44.6万 tok)' }
+        ],
+        detail: '现有推理引擎（无论是 SGLang 内部 tombstone 还是 vLLM 提前释放跳过块）在淘汰 Aux 状态时都<strong>不联动回收失去可达性的 Full KV</strong>。这些不可达的僵尸 Full KV 继续占据数十 GB HBM，反向挤压有效缓存空间，最终在 SWA 统一池上酿成输出吞吐雪崩 12× 的正反馈死亡螺旋。'
+      },
+      {
+        num: 'INSIGHT 02',
+        color: 'var(--full)',
+        soft: 'var(--full-soft)',
+        title: '在共享内存池上，淘汰策略本身就是隐式动态容量分配器（Eviction IS Allocation）',
+        lead: '底层 ChainAllocator 仅仅提供了边界移动的自由度；一旦显存填满进入稳态，各池最终占多大比例，100% 由淘汰策略选谁腾空间决定。',
+        pills: [
+          { cls: 'zombie', txt: 'short 优先 → 棘轮锁死 Full 98% : SWA 2%' },
+          { cls: 'good', txt: '配对复现：换淘汰策略即提速 19.3×' }
+        ],
+        detail: 'SGLang 默认 <code>_reclaim()</code> 采用 <code>short → FULL → STATE → WINDOW</code> 固定顺序。由于 1 次 8K chunk 需 800 MiB SWA vs 80 MiB Full，SWA 极易独自进入 <code>short</code> 并被迫自我吞噬，制造出比静态分池更畸形的“隐式分区”。只有跨池按单位字节边际价值竞争，边界才能自动收敛到最优均衡。'
+      },
+      {
+        num: 'INSIGHT 03',
+        color: 'var(--linear)',
+        soft: 'var(--linear-soft)',
+        title: '物理池已统一，但上层逻辑淘汰仍硬编码撕裂且盲视拓扑与体积差',
+        lead: 'SGLang 2026 给 Linear 和 SWA 分别打了两套互不兼容的局部补丁（state_cost vs joint_lru），但两者都忽略了前缀树扇出与跨组件字节比。',
+        pills: [
+          { cls: 'linear', txt: 'state_cost：忽略 fanout=3~5，6s 后连坑子请求' },
+          { cls: 'swa', txt: 'joint_lru：禁用 Linear，无视 10:1 与 fanout=20' }
+        ],
+        detail: '<code>state_cost</code>（FlashStates）假设所有淘汰对象等大（无分母 ΔB）且单链（fanout=1），既无法用于变长连续窗口的 SWA，也在 Qwen3.8 G4-L3 上误删 33.8K 共享分支；<code>joint_lru</code> 仅限单 SWA 且纯看时间戳，不优先回收代价≈0 的中段冗余 SWA，高水位下吞吐反而落后静态调优 S2。'
+      },
+      {
+        num: 'INSIGHT 04',
+        color: 'var(--tomb)',
+        soft: 'var(--tomb-soft)',
+        title: '检查点密度悖论：稀疏 level=2 引发 Fork 穿透，密集 level=3 引爆内部墓碑',
+        lead: '在 Linear/GDN 模型上，靠静态开关控制检查点密度进退两难——太稀会打穿共享前缀，太密则被高昂显存税挤爆。',
+        pills: [
+          { cls: 'tomb', txt: 'L2：10.7%–14.7% 重算浪费（单次清零 203K）' },
+          { cls: 'zombie', txt: 'L3：+28.7% 显存税，608–736 次内部墓碑' }
+        ],
+        detail: 'Agentic 场景中大量分叉恰好发生在 <b>Prompt-End</b>（剥离 <code>&lt;think&gt;</code>、Sub-Agent Fork、工具回调）。<code>level=2</code> 只存 Decode-End 导致 99%+ 失配源自 <code>NEVER_CHECKPOINTED_FORK</code>；强开 <code>level=3</code> 虽把 Fork 压到 <1%，却让 <code>EVICTED_TOMBSTONE</code> 反占失配的 76%–84%。'
+      }
+    ];
+
+    let expandedInsights = new Set([0, 1]);
+
+    function renderInsights() {
+      const grid = document.getElementById('insightGrid');
+      grid.innerHTML = INSIGHTS.map((ins, i) => {
+        const exp = expandedInsights.has(i);
+        return `
+          <article class="insight-card ${exp ? 'expanded' : ''}" data-ins="${i}">
+            <div class="insight-top">
+              <span class="insight-num" style="background:${ins.soft};color:${ins.color};">${ins.num}</span>
+              <span style="font-size:12px;color:var(--text-muted);">${exp ? '点击收起 ▲' : '展开详情 ▼'}</span>
+            </div>
+            <h3 class="insight-title">${ins.title}</h3>
+            <p class="insight-lead">${ins.lead}</p>
+            <div class="insight-evidence">
+              ${ins.pills.map(p => `<span class="pill ${p.cls}" style="font-size:11.5px;">${p.txt}</span>`).join('')}
+            </div>
+            ${exp ? `<div class="insight-detail">${ins.detail}</div>` : ''}
+          </article>
+        `;
+      }).join('');
+      grid.querySelectorAll('.insight-card').forEach(el => {
+        el.addEventListener('click', () => {
+          const i = Number(el.dataset.ins);
+          if (expandedInsights.has(i)) expandedInsights.delete(i);
+          else expandedInsights.add(i);
+          renderInsights();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. Real 12-Run H800 Experimental Data Dashboard
+    // =========================================================================
+    const QWEN_RUNS = [
+      { id: 'G1-L2', sub: 'static+lru',   name: 'G1-L2 static+lru',        pool: 'static',  lvl: 'L2', req: 69, ttftAvg: 46.39, ttftP50: 5.43,  ttftP90: 158.06, itlP50: 18.67, outTput: 72.97, effTput: 9740,  hitOff: 41.07, fullHit: 48.37, effHit: 39.90, gapTok: 574541, forkTok: 572434, tombTok: 0,      regretTok: 0,      intTomb: 20,  zmbAvg: 0.41, zmbMax: 10.61, mambaPk: 26 },
+      { id: 'G2-L2', sub: 'static+cost',  name: 'G2-L2 static+state_cost', pool: 'static',  lvl: 'L2', req: 69, ttftAvg: 48.00, ttftP50: 6.73,  ttftP90: 160.08, itlP50: 18.68, outTput: 72.97, effTput: 9740,  hitOff: 40.62, fullHit: 48.37, effHit: 39.49, gapTok: 602172, forkTok: 600068, tombTok: 0,      regretTok: 0,      intTomb: 20,  zmbAvg: 0.30, zmbMax: 6.12,  mambaPk: 26 },
+      { id: 'G3-L2', sub: 'unif+lru',     name: 'G3-L2 unified+lru',       pool: 'unified', lvl: 'L2', req: 81, ttftAvg: 29.32, ttftP50: 13.73, ttftP90: 81.51,  itlP50: 38.79, outTput: 75.81, effTput: 10638, hitOff: 36.66, fullHit: 42.76, effHit: 34.90, gapTok: 603061, forkTok: 600090, tombTok: 0,      regretTok: 0,      intTomb: 22,  zmbAvg: 1.57, zmbMax: 36.99, mambaPk: 38 },
+      { id: 'G4-L2', sub: 'unif+cost',    name: 'G4-L2 unified+state_cost',pool: 'unified', lvl: 'L2', req: 84, ttftAvg: 28.25, ttftP50: 13.16, ttftP90: 69.95,  itlP50: 40.37, outTput: 77.08, effTput: 10977, hitOff: 43.88, fullHit: 46.44, effHit: 40.05, gapTok: 513226, forkTok: 510301, tombTok: 0,      regretTok: 0,      intTomb: 22,  zmbAvg: 0.35, zmbMax: 18.70, mambaPk: 37 },
+      { id: 'G1-L3', sub: 'static+lru',   name: 'G1-L3 static+lru',        pool: 'static',  lvl: 'L3', req: 72, ttftAvg: 42.49, ttftP50: 4.93,  ttftP90: 131.48, itlP50: 19.00, outTput: 77.83, effTput: 10094, hitOff: 50.01, fullHit: 49.03, effHit: 48.62, gapTok: 28040,  forkTok: 25658,  tombTok: 0,      regretTok: 0,      intTomb: 0,   zmbAvg: 0.00, zmbMax: 0.01,  mambaPk: 134 },
+      { id: 'G2-L3', sub: 'static+cost',  name: 'G2-L3 static+state_cost', pool: 'static',  lvl: 'L3', req: 71, ttftAvg: 41.34, ttftP50: 4.78,  ttftP90: 132.88, itlP50: 18.50, outTput: 77.47, effTput: 10046, hitOff: 50.33, fullHit: 48.15, effHit: 47.91, gapTok: 16831,  forkTok: 14324,  tombTok: 0,      regretTok: 0,      intTomb: 0,   zmbAvg: 0.00, zmbMax: 0.01,  mambaPk: 131 },
+      { id: 'G3-L3', sub: 'unif+lru',     name: 'G3-L3 unified+lru',       pool: 'unified', lvl: 'L3', req: 86, ttftAvg: 27.01, ttftP50: 17.90, ttftP90: 70.38,  itlP50: 38.89, outTput: 77.39, effTput: 10973, hitOff: 47.85, fullHit: 45.38, effHit: 43.21, gapTok: 176001, forkTok: 25125,  tombTok: 147677, regretTok: 141176, intTomb: 608, zmbAvg: 8.92, zmbMax: 42.66, mambaPk: 129 },
+      { id: 'G4-L3', sub: 'unif+cost',    name: 'G4-L3 unified+state_cost',pool: 'unified', lvl: 'L3', req: 84, ttftAvg: 24.63, ttftP50: 14.87, ttftP90: 64.33,  itlP50: 25.64, outTput: 75.34, effTput: 10844, hitOff: 48.70, fullHit: 45.29, effHit: 43.51, gapTok: 146990, forkTok: 32007,  tombTok: 112060, regretTok: 107634, intTomb: 508, zmbAvg: 1.60, zmbMax: 11.07, mambaPk: 130 }
+    ];
+
+    const GEMMA_RUNS = [
+      { id: 'S1', sub: 'static_default (r=0.80)', name: 'S1 static_default (r=0.80)',   req: 44, ttftAvg: 94.60, ttftP50: 87.46, ttftP90: 192.15, itlP50: 35.2,   itlAvg: 75.4,   outTput: 37.69, effTput: 7404,  hitOff: 25.90, fullHit: 23.38, effHit: 22.85, gapTok: 28558,   forkTok: 23070, tombTok: 5488,    regretFull: 5491,    intTombFull: 0,    zmbAvg: 0.16,  zmbMax: 1.55,  zmbMaxFull: 1.80,  fullPk: 471,  swaPk: 72 },
+      { id: 'S2', sub: 'static_tuned (r=0.10)',   name: 'S2 static_tuned (r=0.10)',     req: 74, ttftAvg: 16.76, ttftP50: 1.61,  ttftP90: 34.69,  itlP50: 36.2,   itlAvg: 269.5,  outTput: 51.02, effTput: 14037, hitOff: 79.86, fullHit: 68.29, effHit: 67.74, gapTok: 60742,   forkTok: 55249, tombTok: 5493,    regretFull: 121941,  intTombFull: 2010, zmbAvg: 9.49,  zmbMax: 28.66, zmbMaxFull: 36.46, fullPk: 2120, swaPk: 208 },
+      { id: 'S3', sub: 'unified_lru (死亡螺旋)',  name: 'S3 unified_lru (死亡螺旋)',    req: 22, ttftAvg: 34.41, ttftP50: 25.44, ttftP90: 65.69,  itlP50: 1334.0, itlAvg: 2409.5, outTput: 4.25,  effTput: 3636,  hitOff: 14.37, fullHit: 58.41, effHit: 6.83,  gapTok: 2729572, forkTok: 1503,  tombTok: 2728069, regretFull: 6935412, intTombFull: 3886, zmbAvg: 53.02, zmbMax: 94.03, zmbMaxFull: 98.42, fullPk: 3681, swaPk: 43 },
+      { id: 'S4', sub: 'unified_joint_lru',       name: 'S4 unified_joint_lru (SOTA)',  req: 61, ttftAvg: 13.38, ttftP50: 1.43,  ttftP90: 25.48,  itlP50: 34.5,   itlAvg: 933.8,  outTput: 31.69, effTput: 11525, hitOff: 79.33, fullHit: 62.03, effHit: 61.41, gapTok: 67086,   forkTok: 61582, tombTok: 5504,    regretFull: 5509,    intTombFull: 2980, zmbAvg: 1.83,  zmbMax: 9.61,  zmbMaxFull: 12.83, fullPk: 3241, swaPk: 213 }
+    ];
+
+    let activeDataTab = 'gemma'; // 'gemma' | 'qwen' | 'matrix'
+    let activeQwenMetric = 'gap';
+    let activeGemmaMetric = 'zombie';
+
+    function renderDataMainTabs() {
+      const tabs = [
+        { id: 'gemma', label: 'SWA 轴：Gemma-4-26B-A4B (4 组 + 61 配对复现)', dot: '#0d9488' },
+        { id: 'qwen',  label: 'Linear 轴：Qwen3.8-27B (2×2×2 共 8 组)', dot: '#7c3aed' },
+        { id: 'matrix',label: '现有方案能力全景矩阵', dot: '#2563eb' }
+      ];
+      const wrap = document.getElementById('dataMainTabs');
+      wrap.innerHTML = tabs.map(t => `
+        <button class="tab-btn ${activeDataTab === t.id ? 'active' : ''}" data-dt="${t.id}" type="button">
+          <span class="tab-dot" style="background:${t.dot}"></span>${t.label}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          activeDataTab = b.dataset.dt;
+          renderDataMainTabs();
+          renderActiveDataTab();
+        });
+      });
+    }
+
+    function buildBarChartSvg(items, cfg) {
+      // cfg: { maxVal, unit, height, bars: [{key, label, color}], stacked: bool, tooltipFn }
+      const W = 900, H = cfg.height || 275;
+      const ml = 54, mr = 24, mt = 32, mb = 60;
+      const plotW = W - ml - mr;
+      const plotH = H - mt - mb;
+      const maxV = cfg.maxVal;
+      const n = items.length;
+      const slotW = plotW / n;
+
+      // Grid lines
+      const ticks = 4;
+      let gridSvg = '';
+      for (let i = 0; i <= ticks; i++) {
+        const val = (maxV / ticks) * i;
+        const y = mt + plotH - (val / maxV) * plotH;
+        const label = cfg.fmtTick ? cfg.fmtTick(val) : (val >= 1000 ? (val / 1000).toFixed(0) + 'K' : val.toFixed(0));
+        gridSvg += `
+          <line x1="${ml}" y1="${y}" x2="${W - mr}" y2="${y}" stroke="var(--border)" stroke-dasharray="${i===0?'':'3 3'}"/>
+          <text x="${ml - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-muted)" class="mono">${label}</text>
+        `;
+      }
+
+      let barsSvg = '';
+      items.forEach((it, idx) => {
+        const cx = ml + slotW * idx + slotW / 2;
+        if (cfg.stacked) {
+          const bw = Math.min(54, slotW * 0.52);
+          let accH = 0;
+          cfg.bars.forEach(b => {
+            const v = it[b.key] || 0;
+            const bh = Math.max(v > 0 ? 2 : 0, (v / maxV) * plotH);
+            const y = mt + plotH - accH - bh;
+            accH += bh;
+            barsSvg += `<rect class="chart-bar" data-idx="${idx}" x="${cx - bw/2}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="${b.color}"/>`;
+          });
+          const tot = cfg.bars.reduce((s, b) => s + (it[b.key] || 0), 0);
+          const ty = mt + plotH - accH - 6;
+          barsSvg += `<text x="${cx}" y="${Math.max(mt - 6, ty)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)" class="mono">${cfg.fmtVal(tot)}</text>`;
+        } else {
+          const m = cfg.bars.length;
+          const bw = Math.min(46, (slotW * 0.68) / m);
+          const groupW = bw * m + (m - 1) * 5;
+          cfg.bars.forEach((b, bi) => {
+            const v = it[b.key] || 0;
+            const bh = Math.max(v > 0 ? 2 : 0, (v / maxV) * plotH);
+            const x = cx - groupW / 2 + bi * (bw + 5);
+            const y = mt + plotH - bh;
+            const col = typeof b.color === 'function' ? b.color(it) : b.color;
+            barsSvg += `
+              <rect class="chart-bar" data-idx="${idx}" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${col}"/>
+              <text x="${x + bw/2}" y="${Math.max(mt - 6, y - 5)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)" class="mono">${cfg.fmtVal(v)}</text>
+            `;
+          });
+        }
+        barsSvg += `<text x="${cx}" y="${H - mb + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${it.id}</text>`;
+        barsSvg += `<text x="${cx}" y="${H - mb + 35}" text-anchor="middle" font-size="11" fill="var(--text-muted)">${it.sub}</text>`;
+      });
+
+      const legendHtml = cfg.bars.map(b => {
+        const col = typeof b.color === 'function' ? 'var(--full)' : b.color;
+        return `<span class="legend-item"><span class="swatch" style="background:${col}"></span>${b.label}</span>`;
+      }).join('');
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="font-size:13px;font-weight:700;">${cfg.title}</div>
+          <div style="display:flex;gap:14px;font-size:12px;color:var(--text-secondary);">${legendHtml}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:960px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
+          ${gridSvg}
+          ${barsSvg}
+        </svg>
+      `;
+    }
+
+    function bindChartTooltips(container, items, tooltipFn) {
+      container.querySelectorAll('.chart-bar').forEach(el => {
+        el.style.cursor = 'pointer';
+        el.addEventListener('mousemove', evt => {
+          const it = items[Number(el.dataset.idx)];
+          showTooltip(evt, tooltipFn(it));
+        });
+        el.addEventListener('mouseleave', hideTooltip);
+      });
+    }
+
+    function renderActiveDataTab() {
+      const card = document.getElementById('dataDashboardCard');
+      if (activeDataTab === 'gemma') {
+        const metrics = [
+          { id: 'zombie', label: '僵尸 Full KV 峰值 & 均值 (%)' },
+          { id: 'tput',   label: '输出吞吐 & TTFT P50/P90' },
+          { id: 'hit',    label: 'Full 命中 vs 有效命中 (死亡螺旋断层)' }
+        ];
+        let chartCfg;
+        if (activeGemmaMetric === 'zombie') {
+          chartCfg = {
+            title: 'Gemma-4-26B-A4B · 僵尸 Full KV 占比（600s 均值 / 全周期峰值 %）',
+            maxVal: 105,
+            fmtTick: v => v.toFixed(0) + '%',
+            fmtVal: v => v.toFixed(1) + '%',
+            bars: [
+              { key: 'zmbAvg', label: '600s 稳态均值 %', color: 'var(--tomb)' },
+              { key: 'zmbMaxFull', label: '全周期峰值 %', color: 'var(--zombie)' }
+            ]
+          };
+        } else if (activeGemmaMetric === 'tput') {
+          chartCfg = {
+            title: 'Gemma-4-26B-A4B · 输出吞吐 (tok/s) 与 TTFT Avg (s) 对照',
+            maxVal: 100,
+            fmtTick: v => v.toFixed(0),
+            fmtVal: v => v.toFixed(1),
+            bars: [
+              { key: 'outTput', label: '输出吞吐 (tok/s, 越高越好)', color: 'var(--swa)' },
+              { key: 'ttftAvg', label: 'TTFT Avg (s, 越低越好)', color: 'var(--zombie)' }
+            ]
+          };
+        } else {
+          chartCfg = {
+            title: 'Gemma-4-26B-A4B · 白盒 Full 命中率 vs 实际有效命中率 (%)',
+            maxVal: 80,
+            fmtTick: v => v.toFixed(0) + '%',
+            fmtVal: v => v.toFixed(1) + '%',
+            bars: [
+              { key: 'fullHit', label: 'Full KV 前缀命中率 %', color: 'var(--full)' },
+              { key: 'effHit', label: '有效复用命中率 %（扣除 SWA 断层）', color: 'var(--good)' }
+            ]
+          };
+        }
+
+        card.innerHTML = `
+          <div class="chart-controls">
+            <div style="font-size:13px;font-weight:700;">Gemma-4-26B-A4B-it (25×SWA W=1024 + 5×Full · AgentX 256K · C=32)</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${metrics.map(m => `<button class="btn ${activeGemmaMetric===m.id?'primary':''}" data-gm="${m.id}" type="button">${m.label}</button>`).join('')}
+            </div>
+          </div>
+          <div class="chart-wrap" id="gemmaChartArea">${buildBarChartSvg(GEMMA_RUNS, chartCfg)}</div>
+          <div class="paired-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <strong style="font-size:13.5px;color:var(--swa);">✓ 61 请求严格同输入/同到达顺序配对复现（gemma_s3_s4_paired）</strong>
+              <span class="pill good">排除随机并发偏差，因果铁证</span>
+            </div>
+            <div class="paired-grid">
+              <div class="mini-m">
+                <div class="lbl">S3 unified_lru 缓存命中</div>
+                <div class="val num hl-bad">58.95%</div>
+                <div style="font-size:11px;color:var(--text-muted);">4.34M / 7.36M tok</div>
+              </div>
+              <div class="mini-m">
+                <div class="lbl">S4 unified_joint_lru 命中</div>
+                <div class="val num hl-good">79.33% (+20.4pp)</div>
+                <div style="font-size:11px;color:var(--text-muted);">净多命中 +1,499,010 tok</div>
+              </div>
+              <div class="mini-m">
+                <div class="lbl">中位完成时间 (S3 → S4)</div>
+                <div class="val num hl-good">242.0s → 12.6s</div>
+                <div style="font-size:11px;color:var(--text-muted);">加速 <b>19.3×</b> (P95: 408s→65s)</div>
+              </div>
+              <div class="mini-m">
+                <div class="lbl">S3 认证淘汰损失 → S4 挽回</div>
+                <div class="val num" style="color:var(--full);">2.29M → 1.48M</div>
+                <div style="font-size:11px;color:var(--text-muted);">25 条受损请求挽回 64.9%</div>
+              </div>
+            </div>
+          </div>
+          <div class="data-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>配置</th><th>Req</th><th>TTFT Avg/P50/P90 (s)</th><th>ITL P50/Avg (ms)</th><th>输出吞吐</th><th>官方命中率</th><th>Full→Eff%</th><th>峰值僵尸% (全周期)</th><th>内部墓碑 (全周期)</th><th>Ghost Regret (全周期)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${GEMMA_RUNS.map(r => `
+                  <tr>
+                    <td>${r.name}</td>
+                    <td class="mono">${r.req}</td>
+                    <td class="mono">${r.ttftAvg.toFixed(1)} / ${r.ttftP50.toFixed(2)} / ${r.ttftP90.toFixed(1)}</td>
+                    <td class="mono ${r.itlP50>500?'hl-bad':''}">${r.itlP50.toFixed(1)} / ${r.itlAvg.toFixed(1)}</td>
+                    <td class="mono ${r.outTput<10?'hl-bad':(r.outTput>45?'hl-good':'')}">${r.outTput.toFixed(2)} tok/s</td>
+                    <td class="mono ${r.hitOff<20?'hl-bad':(r.hitOff>75?'hl-good':'')}">${r.hitOff.toFixed(2)}%</td>
+                    <td class="mono">${r.fullHit.toFixed(1)}% → <b class="${r.effHit<10?'hl-bad':''}">${r.effHit.toFixed(1)}%</b></td>
+                    <td class="mono ${r.zmbMaxFull>50?'hl-bad':(r.zmbMaxFull>20?'hl-warn':'')}">${r.zmbMaxFull.toFixed(2)}%</td>
+                    <td class="mono">${r.intTombFull.toLocaleString()}</td>
+                    <td class="mono ${r.regretFull>1e6?'hl-bad':''}">${(r.regretFull/1000).toFixed(1)}K tok</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        card.querySelectorAll('[data-gm]').forEach(b => b.addEventListener('click', () => { activeGemmaMetric = b.dataset.gm; renderActiveDataTab(); }));
+        bindChartTooltips(document.getElementById('gemmaChartArea'), GEMMA_RUNS, r => `
+          <b>${r.name}</b><br/>
+          TTFT Avg/P50/P90: ${r.ttftAvg}s / ${r.ttftP50}s / ${r.ttftP90}s<br/>
+          输出吞吐: ${r.outTput} tok/s · 官方命中: ${r.hitOff}%<br/>
+          Full→Eff: ${r.fullHit}% → ${r.effHit}% (Gap ${(r.gapTok/1000).toFixed(0)}K)<br/>
+          僵尸峰值(全周期): ${r.zmbMaxFull}% · 墓碑: ${r.intTombFull} 次
+        `);
+      } else if (activeDataTab === 'qwen') {
+        const metrics = [
+          { id: 'gap',    label: 'Hit Gap 根因拆解 (Fork vs Tombstone)' },
+          { id: 'ttft',   label: 'TTFT Avg & P90 (s)' },
+          { id: 'zombie', label: '峰值僵尸 Full KV 占比 (%)' },
+          { id: 'mamba',  label: 'Mamba 峰值槽位 & 内部墓碑数' }
+        ];
+        let chartCfg;
+        if (activeQwenMetric === 'gap') {
+          chartCfg = {
+            title: 'Qwen3.8-27B · 600s 失配 Token 根因堆叠（Fork 穿透 vs 墓碑驱逐）',
+            maxVal: 650000,
+            stacked: true,
+            fmtTick: v => (v/1000).toFixed(0) + 'K',
+            fmtVal: v => (v/1000).toFixed(0) + 'K',
+            bars: [
+              { key: 'forkTok', label: 'NEVER_CHECKPOINTED_FORK (L2 主导)', color: 'var(--tomb)' },
+              { key: 'tombTok', label: 'EVICTED_TOMBSTONE (L3 统一池主导)', color: 'var(--zombie)' }
+            ]
+          };
+        } else if (activeQwenMetric === 'ttft') {
+          chartCfg = {
+            title: 'Qwen3.8-27B · TTFT Avg 与 P90 延迟 (s，越低越好)',
+            maxVal: 175,
+            fmtTick: v => v.toFixed(0) + 's',
+            fmtVal: v => v.toFixed(0) + 's',
+            bars: [
+              { key: 'ttftAvg', label: 'TTFT Avg (s)', color: 'var(--full)' },
+              { key: 'ttftP90', label: 'TTFT P90 (s)', color: 'var(--linear)' }
+            ]
+          };
+        } else if (activeQwenMetric === 'zombie') {
+          chartCfg = {
+            title: 'Qwen3.8-27B · 僵尸 Full KV 占比（600s 均值 vs 峰值 %）',
+            maxVal: 48,
+            fmtTick: v => v.toFixed(0) + '%',
+            fmtVal: v => v.toFixed(1) + '%',
+            bars: [
+              { key: 'zmbAvg', label: '600s 均值 %', color: 'var(--tomb)' },
+              { key: 'zmbMax', label: '600s 峰值 %', color: 'var(--zombie)' }
+            ]
+          };
+        } else {
+          chartCfg = {
+            title: 'Qwen3.8-27B · Mamba 峰值驻留槽位 vs 600s 内部墓碑数',
+            maxVal: 650,
+            fmtTick: v => v.toFixed(0),
+            fmtVal: v => v.toFixed(0),
+            bars: [
+              { key: 'mambaPk', label: 'Mamba 峰值槽位数', color: 'var(--linear)' },
+              { key: 'intTomb', label: '600s 内部 Mamba 墓碑数', color: 'var(--zombie)' }
+            ]
+          };
+        }
+
+        card.innerHTML = `
+          <div class="chart-controls">
+            <div style="font-size:13px;font-weight:700;">Qwen3.8-27B (48×GDN + 16×Full · 2×2×2 完整对照 · AgentX 256K · C=16)</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${metrics.map(m => `<button class="btn ${activeQwenMetric===m.id?'primary':''}" data-qm="${m.id}" type="button">${m.label}</button>`).join('')}
+            </div>
+          </div>
+          <div class="chart-wrap" id="qwenChartArea">${buildBarChartSvg(QWEN_RUNS, chartCfg)}</div>
+          <div class="data-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>配置</th><th>Req</th><th>TTFT Avg / P90 (s)</th><th>Eff Tput</th><th>官方命中</th><th>Hit Gap</th><th>Fork 穿透</th><th>墓碑失配</th><th>内部墓碑</th><th>峰值僵尸%</th><th>Mamba 峰值槽</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${QWEN_RUNS.map(r => `
+                  <tr>
+                    <td>${r.name}</td>
+                    <td class="mono">${r.req}</td>
+                    <td class="mono">${r.ttftAvg.toFixed(2)} / <b class="${r.ttftP90>120?'hl-bad':(r.ttftP90<70?'hl-good':'')}">${r.ttftP90.toFixed(1)}</b></td>
+                    <td class="mono">${r.effTput.toLocaleString()}</td>
+                    <td class="mono">${r.hitOff.toFixed(2)}%</td>
+                    <td class="mono">${(r.gapTok/1000).toFixed(0)}K</td>
+                    <td class="mono ${r.forkTok>400000?'hl-warn':''}">${(r.forkTok/1000).toFixed(0)}K</td>
+                    <td class="mono ${r.tombTok>50000?'hl-bad':''}">${(r.tombTok/1000).toFixed(0)}K</td>
+                    <td class="mono ${r.intTomb>100?'hl-bad':''}">${r.intTomb}</td>
+                    <td class="mono ${r.zmbMax>25?'hl-bad':(r.zmbMax>10?'hl-warn':'')}">${r.zmbMax.toFixed(2)}%</td>
+                    <td class="mono">${r.mambaPk}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        card.querySelectorAll('[data-qm]').forEach(b => b.addEventListener('click', () => { activeQwenMetric = b.dataset.qm; renderActiveDataTab(); }));
+        bindChartTooltips(document.getElementById('qwenChartArea'), QWEN_RUNS, r => `
+          <b>${r.name}</b><br/>
+          Req: ${r.req} · TTFT Avg/P90: ${r.ttftAvg}s / ${r.ttftP90}s<br/>
+          官方命中: ${r.hitOff}% · Eff Tput: ${r.effTput} tok/s<br/>
+          Fork 穿透: ${(r.forkTok/1000).toFixed(1)}K · 墓碑失配: ${(r.tombTok/1000).toFixed(1)}K<br/>
+          内部墓碑: ${r.intTomb} · 峰值僵尸: ${r.zmbMax}% · Mamba 峰值: ${r.mambaPk} 槽
+        `);
+      } else {
+        card.innerHTML = `
+          <div class="chart-controls">
+            <div style="font-size:13px;font-weight:700;">现有方案核心能力横向对照矩阵（基于 vLLM v1 与 SGLang 2026-12 源码核验）</div>
+            <span class="pill full">物理层已趋统一 · 逻辑耦合淘汰全面空白</span>
+          </div>
+          <div class="data-table-wrap" style="border-top:none;">
+            <table>
+              <thead>
+                <tr>
+                  <th>方案</th>
+                  <th style="text-align:center;">动态共享物理池</th>
+                  <th style="text-align:center;">跨池统一比价 (ΔC/ΔB)</th>
+                  <th style="text-align:center;">零僵尸联动收割</th>
+                  <th style="text-align:center;">拓扑扇出感知</th>
+                  <th style="text-align:center;">Linear / GDN 支持</th>
+                  <th style="text-align:center;">SWA 支持</th>
+                  <th style="text-align:left;">核心瓶颈 / 实测现象</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>SGLang 静态分池 (Static LRU)</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 硬切分</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 静态</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 静态</td>
+                  <td style="text-align:left;">85–90% Aux 闲置浪费，Full 饥饿致 TTFT P90 翻倍（158–192s）</td>
+                </tr>
+                <tr>
+                  <td>vLLM v1 (BlockPool + Global LRU)</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 单块池</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 纯 LRU</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 隐式错位</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 隐式错位</td>
+                  <td style="text-align:left;">释放时机不对称（SWA/Mamba 提前 deprioritize）导致隐式前缀断层</td>
+                </tr>
+                <tr>
+                  <td>SGLang Unified + default LRU</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ ChainAlloc</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ short 优先</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 42.7%僵尸</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 死亡螺旋</td>
+                  <td style="text-align:left;">Gemma-4 S3 98.4% 僵尸 KV、吞吐暴跌 12×；Qwen3.8 G3-L3 42.7% 僵尸</td>
+                </tr>
+                <tr>
+                  <td>SGLang + FlashStates (state_cost)</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ ChainAlloc</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 仅单池</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ fan=1</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 误删枢纽</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 不支持</td>
+                  <td style="text-align:left;">无 ΔB 分母、不懂扇出（6s/17s 后坑子请求）、架构不兼容 SWA</td>
+                </tr>
+                <tr>
+                  <td>SGLang + Joint LRU</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ ChainAlloc</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 仅时间戳</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 留僵尸</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 显式禁用</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 仅单窗口</td>
+                  <td style="text-align:left;">止住 S3 螺旋，但无视 10:1 体积比与 fanout=20，2980 次墓碑且高水位卡顿</td>
+                </tr>
+                <tr>
+                  <td>DeepSeek V4.1 (Bounded Replay)</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 下标绑定</td>
+                  <td style="text-align:center;" class="matrix-cell-no">— 特化</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 无 SWA 缓存</td>
+                  <td style="text-align:center;" class="matrix-cell-no">—</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 无法重放</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 仅短 W=128</td>
+                  <td style="text-align:left;">依赖超短滑窗架构特化，无法覆盖长程 Linear 状态与大窗口 SWA</td>
+                </tr>
+                <tr style="background:color-mix(in srgb, var(--good-soft) 45%, transparent);">
+                  <td><b style="color:var(--good);">我们的研究切入点（耦合关联视角）</b></td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 复用统一池</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ ΔC / ΔB</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 可达性闭包</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 支配域扇出</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 统一覆盖</td>
+                  <td style="text-align:center;" class="matrix-cell-yes">✓ 统一覆盖</td>
+                  <td style="text-align:left;"><b>直击 ChainAllocator 上层逻辑耦合淘汰空白，同时覆盖两大主流 Hybrid 家族</b></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    // Initial Boot
+    renderSchemeTabs();
+    renderActiveScheme();
+    renderScenarioTabs();
+    renderSimulator();
+    renderCalcTabs();
+    renderCalcControls();
+    updateCalcOutputs();
+    renderInsights();
+    renderDataMainTabs();
+    renderActiveDataTab();
+  </script>
+</body>
+</html>
