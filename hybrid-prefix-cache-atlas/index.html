@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HybridCache · 异构注意力前缀缓存机制全景与实证洞察</title>
+  <title>Hybrid Prefix Cache Atlas · 异构注意力前缀缓存图解与实证</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -938,8 +938,8 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-dot">HC</span>
-        <span>HybridCache · 机制全景与实证洞察</span>
+        <span class="brand-dot">HA</span>
+        <span>Hybrid Prefix Cache Atlas</span>
       </div>
       <nav class="nav-links" aria-label="章节导航">
         <a href="#sec-bg">0. 背景与异构缓存</a>
@@ -964,7 +964,7 @@
         <span class="pill swa">8× NVIDIA H800 · AgentX 256K Trace</span>
         <span class="pill">Qwen3.8-27B (GDN+Full) &amp; Gemma-4-26B-A4B (SWA+Full)</span>
       </div>
-      <h1>Hybrid Attention 异构前缀缓存：现有方案如何运作，以及为什么失效？</h1>
+      <h1>Hybrid Prefix Cache Atlas：异构注意力前缀缓存图解与实证</h1>
       <p class="hero-sub">
         本交互式图解基于 2026 年 12 月最新 <b>vLLM v1</b> 与 <b>SGLang</b> 源码核验，以及我们在 8×H800 上跑完的 <b>12 组白盒诊断实验 + 61 请求严格配对复现</b>。你可以交互式切换各类现有缓存方案的物理/逻辑视图、单步演练“僵尸 Full KV 死亡螺旋”、点击前缀树节点查看跨 Cache 耦合影响，并探索全部实测数据。
       </p>
