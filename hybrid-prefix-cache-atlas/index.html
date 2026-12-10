@@ -217,20 +217,30 @@
 
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
     }
-    @media (max-width: 960px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .kpi-grid { grid-template-columns: 1fr; } }
 
     .kpi-card {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-decoration: none;
+      color: inherit;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 16px 18px 14px 20px;
       box-shadow: var(--shadow-sm);
       position: relative;
       overflow: hidden;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-bar, var(--full));
+      box-shadow: var(--shadow-md);
     }
     .kpi-card::before {
       content: "";
@@ -239,23 +249,87 @@
       width: 4px;
       background: var(--accent-bar, var(--full));
     }
+    .kpi-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .kpi-kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent-bar, var(--full));
+    }
     .kpi-val {
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 800;
       letter-spacing: -0.02em;
-      line-height: 1.15;
-      margin-bottom: 4px;
+      line-height: 1.1;
+    }
+    .kpi-val small {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-left: 4px;
     }
     .kpi-label {
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       color: var(--text);
-      margin-bottom: 4px;
+      line-height: 1.35;
+    }
+    .kpi-viz {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    .viz-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .viz-chip.full { background: var(--full-soft); color: var(--full); border: 1px solid var(--full-border); }
+    .viz-chip.swa { background: var(--swa-soft); color: var(--swa); border: 1px solid var(--swa-border); }
+    .viz-chip.linear { background: var(--linear-soft); color: var(--linear); border: 1px solid var(--linear-border); }
+    .viz-chip.tomb { background: var(--tomb-soft); color: var(--tomb); border: 1px dashed var(--tomb); }
+    .viz-chip.zombie {
+      background: repeating-linear-gradient(45deg, var(--zombie-soft), var(--zombie-soft) 5px, color-mix(in srgb, var(--zombie) 20%, transparent) 5px, color-mix(in srgb, var(--zombie) 20%, transparent) 10px);
+      color: var(--zombie);
+      border: 1px solid var(--zombie-border);
+    }
+    .viz-chip.good { background: var(--good-soft); color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 45%, transparent); }
+    .viz-op {
+      font-weight: 800;
+      color: var(--text-muted);
+      font-size: 12px;
     }
     .kpi-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin: 0;
+    }
+    .kpi-foot {
+      margin-top: auto;
+      padding-top: 2px;
       font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.45;
+      font-weight: 700;
+      color: var(--accent-bar, var(--full));
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     /* Section Headings */
@@ -959,38 +1033,82 @@
     <!-- Hero -->
     <section class="hero" style="margin-bottom:36px;">
       <div class="badge-row">
-        <span class="pill full">vLLM v1 (commit 130bbe3e)</span>
-        <span class="pill linear">SGLang (commit 3d4f0658)</span>
-        <span class="pill tomb">Jenga (arXiv:2503.18292)</span>
-        <span class="pill swa">8× NVIDIA H800 · AgentX 256K Trace</span>
-        <span class="pill">Qwen3.8-27B (GDN+Full) &amp; Gemma-4-26B-A4B (SWA+Full)</span>
+        <span class="pill full">混合注意力前缀缓存图解</span>
+        <span class="pill tomb">对照：Jenga · vLLM v1 · SGLang</span>
+        <span class="pill swa">实测模型：Qwen3.8-27B &amp; Gemma-4-26B</span>
+        <span class="pill">8× H800 长上下文 Agent 实测</span>
       </div>
       <h1>Hybrid Prefix Cache Atlas：异构注意力前缀缓存图解与实证</h1>
       <p class="hero-sub">
-        本交互式图解基于 2026 年 12 月最新 <b>vLLM v1</b> 与 <b>SGLang</b> 源码核验、<b>Jenga</b> 两级异构内存管理论文对照，以及我们在 8×H800 上跑完的 <b>12 组白盒诊断实验 + 61 请求严格配对复现</b>。你可以交互式切换各类现有缓存方案的物理/逻辑视图、单步演练“僵尸 Full KV 死亡螺旋”、点击前缀树节点查看跨 Cache 耦合影响，并探索全部实测数据。
+        传统大模型只有一种「全局注意力（Full Attention）」，前缀缓存只要把前面算过的 KV 存下来就能直接复用；但新一代<strong>混合注意力模型</strong>把<strong>全局注意力</strong>与<strong>滑窗（SWA）或线性状态（Linear / Mamba）</strong>混排在同一模型里——<strong>前缀想成功复用，所有类型的缓存必须同时对齐存在，缺一不可</strong>。下面 4 张卡片先用大白话带你抓住最核心的现象，再通过交互图解与 8×H800 实测数据逐层拆解。
       </p>
 
       <div class="kpi-grid">
-        <div class="kpi-card" style="--accent-bar: var(--zombie);">
-          <div class="kpi-val num" style="color:var(--zombie);">98.42%</div>
-          <div class="kpi-label">SWA 僵尸 Full KV 峰值（死亡螺旋）</div>
-          <div class="kpi-desc">Gemma-4 <code>S3 (unified_lru)</code>：365 万 tokens 沦为不可达僵尸，输出吞吐暴跌 <b>12×</b>（4.25 tok/s），全周期 Ghost Regret 694 万 tokens。</div>
-        </div>
-        <div class="kpi-card" style="--accent-bar: var(--linear);">
-          <div class="kpi-val num" style="color:var(--linear);">42.66%</div>
-          <div class="kpi-label">Linear 僵尸 Full KV 峰值 &amp; 内部墓碑</div>
-          <div class="kpi-desc">Qwen3.8 <code>G3-L3 (unified_lru)</code> 出现 44.6 万僵尸 tokens 与 736 次内部墓碑；即便 <code>state_cost</code> 仍因不懂扇出误删 33.8K 共享节点。</div>
-        </div>
-        <div class="kpi-card" style="--accent-bar: var(--swa);">
-          <div class="kpi-val num" style="color:var(--swa);">10× / 2,349×</div>
-          <div class="kpi-label">极端异构显存体积不对称</div>
-          <div class="kpi-desc">Gemma-4 (TP=2)：1 个 SWA token = <b>10×</b> Full token（8K chunk = 800 vs 80 MiB）；Qwen3.8：1 个 Mamba 槽 = <b>2,349</b> Full tokens（73.4 MiB/卡）。</div>
-        </div>
-        <div class="kpi-card" style="--accent-bar: var(--tomb);">
-          <div class="kpi-val num" style="color:var(--tomb);">10.7%–14.7%</div>
-          <div class="kpi-label">稀疏 <code>level=2</code> 的 Fork 重算浪费</div>
-          <div class="kpi-desc">Qwen3.8 默认 <code>level=2</code> 不存 Prompt-End，子代理分叉或剥离 <code>&lt;think&gt;</code> 时单次最多清零 <b>203,058</b> 个已命中 Full KV tokens。</div>
-        </div>
+        <a class="kpi-card" href="#sec-simulator" style="--accent-bar: var(--zombie);">
+          <div class="kpi-head">
+            <span class="kpi-kicker">核心现象 01 · 什么是「僵尸 KV」？</span>
+            <span class="kpi-val num" style="color:var(--zombie);">98.4%<small>显存沦为僵尸峰值</small></span>
+          </div>
+          <div class="kpi-label">另一半缓存被删后，孤立留下的 Full KV 占着显存却永远用不了</div>
+          <div class="kpi-viz">
+            <span class="viz-chip full">Full KV 还在显存 ✓</span>
+            <span class="viz-op">+</span>
+            <span class="viz-chip tomb">配套 SWA / 线性状态被删 ✗</span>
+            <span class="viz-op">=</span>
+            <span class="viz-chip zombie">僵尸 KV（用不了还占空间）</span>
+          </div>
+          <p class="kpi-desc">混合模型命中前缀必须<strong>同时拥有</strong> Full KV 和配套状态。当系统只淘汰了配套状态、却没顺手清理对应的 Full KV，剩下的 Full KV 就成了无法命中的<strong>「僵尸 KV」</strong>。Gemma-4 实测中它滚雪球至占满 <b>98.4%</b> 显存（365 万 tokens），把有效缓存挤空、输出速度暴跌 <b>12×</b>。</p>
+          <span class="kpi-foot">去第 2 节单步演练「僵尸 KV 如何滚雪球」 →</span>
+        </a>
+
+        <a class="kpi-card" href="#sec-memory" style="--accent-bar: var(--swa);">
+          <div class="kpi-head">
+            <span class="kpi-kicker">核心现象 02 · 悬殊的显存体积差</span>
+            <span class="kpi-val num" style="color:var(--swa);">10× / 2,349×<small>单份空间开销比</small></span>
+          </div>
+          <div class="kpi-label">不同注意力层“胃口”天差地别，淘汰不能只按时间一视同仁</div>
+          <div class="kpi-viz">
+            <span class="viz-chip full">1 Full tok (10 KiB)</span>
+            <span class="viz-op">vs</span>
+            <span class="viz-chip swa">1 SWA tok (100 KiB · 10×)</span>
+            <span class="viz-chip linear">1 线性快照 = 2,349 Full tok</span>
+          </div>
+          <p class="kpi-desc">在 Gemma-4 中，滑窗层数量远多于全局层，存 1 个 SWA token 的显存是 Full token 的 <b>10 倍</b>；在 Qwen3.8 中，仅存 1 个线性状态快照就要吃掉 <b>2,349 个</b> Full token 的显存（73.4 MiB/卡）。如果淘汰策略不算显存体积账，极易触发一边狂删、一边死占显存的失衡。</p>
+          <span class="kpi-foot">去第 3 节拖动滑块算异构显存账 →</span>
+        </a>
+
+        <a class="kpi-card" href="#sec-bg" style="--accent-bar: var(--linear);">
+          <div class="kpi-head">
+            <span class="kpi-kicker">核心现象 03 · 线性状态不能回退</span>
+            <span class="kpi-val num" style="color:var(--linear);">20.3 万<small>单次分叉白算 tokens</small></span>
+          </div>
+          <div class="kpi-label">缺一个检查点就得退回起点重算，处处存快照又会撑爆显存</div>
+          <div class="kpi-viz">
+            <span class="viz-chip full">0…96K Full KV 全在 ✓</span>
+            <span class="viz-op">但</span>
+            <span class="viz-chip tomb">96K 处无线性快照 ✗</span>
+            <span class="viz-op">→</span>
+            <span class="viz-chip zombie">整段作废退回重算</span>
+          </div>
+          <p class="kpi-desc">Full KV 可以从任意位置截断复用，但线性/Mamba 层状态是单向递推的、<strong>无法倒退</strong>。多轮对话或 Agent 在中间分叉时，若分叉处没有保留状态快照，哪怕前面几十万个 Full KV 全在显存里也只能作废重算（浪费 <b>10.7%–14.7%</b> 计算量）；而处处存快照又会多吃近 29% 显存、反向诱发 <b>42.7%</b> 僵尸 KV。</p>
+          <span class="kpi-foot">去第 0 节拖动滑块看三种缓存形态 →</span>
+        </a>
+
+        <a class="kpi-card" href="#sec-schemes" style="--accent-bar: var(--full);">
+          <div class="kpi-head">
+            <span class="kpi-kicker">核心现象 04 · 现有引擎的共同盲区</span>
+            <span class="kpi-val num" style="color:var(--full);">7 种方案<small>论文与源码核验</small></span>
+          </div>
+          <div class="kpi-label">物理显存已经能动态共享，但跨缓存「协同淘汰」仍是空白</div>
+          <div class="kpi-viz">
+            <span class="viz-chip good">物理层：✓ 显存池已打通</span>
+            <span class="viz-op">vs</span>
+            <span class="viz-chip zombie">淘汰层：✗ 各删各的、不联动</span>
+            <span class="viz-chip tomb">缺体积比价 &amp; 共享保护</span>
+          </div>
+          <p class="kpi-desc">早期静态切分显存池会锁死 85%–90% 闲置空间；如今 Jenga、vLLM v1、SGLang 都已实现物理显存共享。但在逻辑淘汰层，它们仍各自为政——删了一边不联动回收失去意义的另一边、不按显存代价跨池比价、也不保护多条请求共享的公共前缀，导致真实长上下文下性能反复剧烈抖动。</p>
+          <span class="kpi-foot">去第 1 节横向拆解 7 种现有方案 →</span>
+        </a>
       </div>
     </section>
 
