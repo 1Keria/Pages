@@ -1315,7 +1315,7 @@
         </p>
         <div class="hero-quick-links">
           <a class="hero-quick-btn" href="#bg-anatomy-part">① 混合注意力与三种缓存长什么样 ↓</a>
-          <a class="hero-quick-btn" href="#bg-phenomena-part">② 由此引发的四大核心现象（含什么是僵尸 KV） ↓</a>
+          <a class="hero-quick-btn" href="#bg-phenomena-part">② 由此引发的四大核心现象（含什么是失效滞留 KV） ↓</a>
           <a class="hero-quick-btn" href="#sec-schemes">直接看 7 种现有方案对比 →</a>
         </div>
       </div>
@@ -1394,7 +1394,7 @@
               <li><span>缓存对象</span><b>连续 W 长度的 (K, V) 滑窗</b></li>
               <li><span>单卡单 token 体积</span><b class="mono" style="color:var(--swa);">100 KiB/tok（Full 的 10×！）</b></li>
               <li><span>位置 L 复用前提</span><b>[L−W, L] 必须连续完整无缺口</b></li>
-              <li><span>弱点</span><b>尾窗一丢整链变僵尸；中段冗余极烧显存</b></li>
+              <li><span>弱点</span><b>尾窗一丢整链失效；中段冗余极烧显存</b></li>
             </ul>
           </div>
 
@@ -1419,16 +1419,16 @@
       <div id="bg-phenomena-part" class="bg-subhead">
         <div class="sec-kicker">Background Part 2 · Four Core Phenomena Explained</div>
         <h3>由此引发的四大核心现象（背景知识展开图解）</h3>
-        <p>理解了上面三种缓存的差异后，下面这 4 个核心现象就能一眼看透——它们直接解释了什么是「僵尸 KV」、为什么缓存会失衡，以及为什么现有推理引擎在真实长上下文 Agent 场景下频频踩坑。</p>
+        <p>理解了上面三种缓存的差异后，下面这 4 个核心现象就能一眼看透——它们直接解释了什么是「失效滞留 KV」、为什么缓存会失衡，以及为什么现有推理引擎在真实长上下文 Agent 场景下频频踩坑。</p>
       </div>
 
       <div class="phenom-stack">
-        <!-- Phenomenon 01: Zombie Full KV -->
+        <!-- Phenomenon 01: Invalidated Full KV -->
         <article class="phenom-card" style="--accent-bar: var(--zombie);">
           <div class="phenom-head">
             <div class="phenom-title-wrap">
               <span class="phenom-num">现象 01</span>
-              <h4>什么是「僵尸 KV」？为什么它会像滚雪球一样把显存挤爆？</h4>
+              <h4>什么是「失效滞留 KV」？为什么它会像滚雪球一样把显存挤爆？</h4>
             </div>
             <span class="phenom-stat num">Gemma-4 峰值 98.42% · 吞吐暴跌 12×</span>
           </div>
@@ -1453,10 +1453,10 @@
                 <text x="407" y="43" text-anchor="middle" font-size="11" font-weight="800" fill="var(--good)">✓ 成功命中</text>
 
                 <!-- Row 2: Zombie formed -->
-                <text x="10" y="75" font-size="11" font-weight="700" fill="var(--zombie)">② 配套状态被淘汰，但 Full KV 留在显存 → 形成「僵尸 KV」</text>
+                <text x="10" y="75" font-size="11" font-weight="700" fill="var(--zombie)">② 配套状态被淘汰，但 Full KV 留在显存 → 形成「失效滞留 KV」</text>
                 <rect x="10" y="82" width="174" height="32" rx="6" fill="url(#phZombiePat)" stroke="var(--zombie)" stroke-width="1.5"/>
                 <rect x="20" y="88" width="154" height="20" rx="4" fill="rgba(15,23,42,0.78)"/>
-                <text x="97" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">僵尸 Full KV（死占显存）</text>
+                <text x="97" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">失效滞留 Full KV（占显存）</text>
                 <text x="195" y="102" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text-muted)">+</text>
                 <rect x="206" y="82" width="138" height="32" rx="6" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5" stroke-dasharray="4 3"/>
                 <text x="275" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tomb)">配套状态已淘汰 ✗</text>
@@ -1466,9 +1466,9 @@
 
                 <!-- Row 3: Feedback loop -->
                 <rect x="10" y="130" width="440" height="65" rx="9" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
-                <text x="22" y="149" font-size="11.5" font-weight="800" fill="var(--zombie)">③ 恶性循环（死亡螺旋）：僵尸不清理 → 空间越来越小</text>
+                <text x="22" y="149" font-size="11.5" font-weight="800" fill="var(--zombie)">③ 正反馈恶性循环：失效 KV 不清理 → 空间越来越小</text>
                 <rect x="22" y="158" width="90" height="26" rx="5" fill="var(--surface)" stroke="var(--zombie-border)"/>
-                <text x="67" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">僵尸占显存</text>
+                <text x="67" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">失效 KV 占显存</text>
                 <text x="121" y="175" text-anchor="middle" font-size="12" font-weight="800" fill="var(--zombie)">→</text>
                 <rect x="130" y="158" width="96" height="26" rx="5" fill="var(--surface)" stroke="var(--zombie-border)"/>
                 <text x="178" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">可用空间缩水</text>
@@ -1477,14 +1477,14 @@
                 <text x="295" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">再删更多 SWA</text>
                 <text x="355" y="175" text-anchor="middle" font-size="12" font-weight="800" fill="var(--zombie)">→</text>
                 <rect x="364" y="158" width="76" height="26" rx="5" fill="var(--zombie)"/>
-                <text x="402" y="175" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">98.4% 僵尸</text>
+                <text x="402" y="175" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">98.4% 失效</text>
               </svg>
             </div>
             <div class="phenom-content">
-              <div class="phenom-point"><b>通俗定义：</b>混合模型复用一段前缀时，全局层（Full）和辅助层（SWA / 线性）必须<strong>同时集齐</strong>。如果系统因为显存不够先淘汰了辅助层状态，却没顺手把对应的 Full KV 一起回收，这批孤零零留在显存里的 Full KV 就成了<strong>「僵尸 KV」</strong>——它们<strong>永远无法被后续请求命中，却依然霸占着显存</strong>。</div>
-              <div class="phenom-point"><b>为什么会越滚越大？</b>僵尸 KV 占着显存不撒手，新请求到来时剩余空间更紧张，系统被迫继续优先删除昂贵的 SWA/线性状态，从而制造出更多僵尸 Full KV，最终把有效缓存彻底挤空。</div>
-              <div class="phenom-point"><b>8×H800 实测后果：</b>在 Gemma-4 动态共享池下，僵尸 KV 滚雪球至占满 <b>98.42%</b>（365 万 tokens），有效 SWA 被压到仅 22K，系统输出吞吐暴跌 <b>12×</b>（仅 4.25 tok/s）。</div>
-              <a class="phenom-cta" href="#sec-simulator">前往「2. 交互机制实验室」单步演练死亡螺旋 →</a>
+              <div class="phenom-point"><b>通俗定义：</b>混合模型复用一段前缀时，全局层（Full）和辅助层（SWA / 线性）必须<strong>同时集齐</strong>。如果系统因为显存不够先淘汰了辅助层状态，却没顺手把对应的 Full KV 一起回收，这批孤零零留在显存里的 Full KV 就成了<strong>「失效滞留 KV（Invalidated KV）」</strong>——它们<strong>永远无法被后续请求命中，却依然霸占着显存</strong>。</div>
+              <div class="phenom-point"><b>为什么会越滚越大？</b>这些失效滞留 KV 占着显存不撒手，新请求到来时剩余空间更紧张，系统被迫继续优先删除昂贵的 SWA/线性状态，从而制造出更多失效 Full KV，最终把有效缓存彻底挤空。</div>
+              <div class="phenom-point"><b>8×H800 实测后果：</b>在 Gemma-4 动态共享池下，失效滞留 KV 滚雪球至占满 <b>98.42%</b>（365 万 tokens），有效 SWA 被压到仅 22K，系统输出吞吐暴跌 <b>12×</b>（仅 4.25 tok/s）。</div>
+              <a class="phenom-cta" href="#sec-simulator">前往「2. 交互机制实验室」单步演练正反馈恶性循环 →</a>
             </div>
           </div>
         </article>
@@ -1556,7 +1556,7 @@
                 <line x1="10" y1="106" x2="450" y2="106" stroke="var(--border-strong)" stroke-dasharray="4 3"/>
 
                 <!-- Dense -->
-                <text x="10" y="124" font-size="11" font-weight="700" fill="var(--text)">B. 密集策略（每隔一段都存快照）：显存税飙升并诱发僵尸</text>
+                <text x="10" y="124" font-size="11" font-weight="700" fill="var(--text)">B. 密集策略（每隔一段都存快照）：显存税飙升并诱发失效滞留</text>
                 <rect x="10" y="132" width="440" height="26" rx="5" fill="var(--linear-soft)" stroke="var(--linear-border)"/>
                 <rect x="22" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="43" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
                 <rect x="74" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="95" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
@@ -1568,13 +1568,13 @@
                 <rect x="386" y="136" width="52" height="18" rx="3" fill="var(--tomb)"/><text x="412" y="149" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">撑爆池子</text>
 
                 <rect x="10" y="166" width="440" height="28" rx="6" fill="var(--tomb-soft)" stroke="var(--tomb)"/>
-                <text x="230" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--tomb)">多吃 +28.7% 显存 → 频繁淘汰快照 → 反向制造 42.7% 僵尸 KV</text>
+                <text x="230" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--tomb)">多吃 +28.7% 显存 → 频繁淘汰快照 → 反向制造 42.7% 失效 KV</text>
               </svg>
             </div>
             <div class="phenom-content">
               <div class="phenom-point"><b>核心原因：</b>Full KV 像一排书签，可以从任意位置直接截断复用；而线性/Mamba 注意力靠单向递推不断把历史融进同一个矩阵，<strong>只能向前推演、不能往回倒退</strong>。想在位置 L 复用，必须在 ≤L 处提前留过一次状态快照。</div>
-              <div class="phenom-point"><b>两难困境：</b>在多轮 Agent 场景下，子任务分叉或剥离思考过程（<code>&lt;think&gt;</code>）经常发生在对话<strong>中段</strong>。<b>存太少</b>（只存末尾）会让中段分叉全部退回起点白算；<b>存太多</b>（每段都存）又因单槽高达 73.4 MiB 迅速撑爆显存，逼着系统频频删快照、制造大量僵尸 Full KV。</div>
-              <div class="phenom-point"><b>8×H800 实测后果：</b>Qwen3.8 默认稀疏模式单次分叉最多清零 <b>203,058</b> 个已命中 Full KV tokens（浪费 <b>10.7%–14.7%</b> 总计算量）；切到密集快照后，僵尸 Full KV 峰值冲到 <b>42.66%</b>。</div>
+              <div class="phenom-point"><b>两难困境：</b>在多轮 Agent 场景下，子任务分叉或剥离思考过程（<code>&lt;think&gt;</code>）经常发生在对话<strong>中段</strong>。<b>存太少</b>（只存末尾）会让中段分叉全部退回起点白算；<b>存太多</b>（每段都存）又因单槽高达 73.4 MiB 迅速撑爆显存，逼着系统频频删快照、制造大量失效 Full KV。</div>
+              <div class="phenom-point"><b>8×H800 实测后果：</b>Qwen3.8 默认稀疏模式单次分叉最多清零 <b>203,058</b> 个已命中 Full KV tokens（浪费 <b>10.7%–14.7%</b> 总计算量）；切到密集快照后，失效 Full KV 峰值冲到 <b>42.66%</b>。</div>
               <a class="phenom-cta" href="#sec-insights">前往「4. 四大核心 Insight」看完整权衡分析 →</a>
             </div>
           </div>
@@ -1597,7 +1597,7 @@
                 <text x="22" y="30" font-size="11.5" font-weight="800" fill="var(--zombie)">逻辑淘汰层：✗ 现有 7 种方案的共同空白（各删各的、未协同）</text>
 
                 <rect x="22" y="40" width="132" height="52" rx="7" fill="var(--surface)" stroke="var(--zombie-border)"/>
-                <text x="88" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--zombie)">① 不联动清僵尸</text>
+                <text x="88" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--zombie)">① 不联动清失效 KV</text>
                 <text x="88" y="79" text-anchor="middle" font-size="10" fill="var(--text-secondary)">删 Aux 留孤立 Full</text>
 
                 <rect x="164" y="40" width="132" height="52" rx="7" fill="var(--surface)" stroke="var(--zombie-border)"/>
@@ -1659,7 +1659,7 @@
             <span class="legend-item"><span class="swatch" style="background:var(--full);"></span>Full KV（有效可达）</span>
             <span class="legend-item"><span class="swatch" style="background:var(--linear);"></span>Linear/GDN 状态槽</span>
             <span class="legend-item"><span class="swatch" style="background:var(--swa);"></span>SWA 滑窗 KV</span>
-            <span class="legend-item"><span class="swatch zombie-pat"></span>僵尸 Full KV（不可达）</span>
+            <span class="legend-item"><span class="swatch zombie-pat"></span>失效滞留 Full KV（不可达）</span>
             <span class="legend-item"><span class="swatch" style="background:var(--tomb);"></span>内部墓碑 / 提前释放</span>
           </div>
         </div>
@@ -1674,7 +1674,7 @@
         <div>
           <div class="sec-kicker">Section 02 · Interactive Coupling Lab</div>
           <h2>动态共享池 × 前缀树耦合演变实验室</h2>
-          <p class="sec-desc">按 <strong>单步推进</strong> 观察不同策略在稳态下的因果演变，或 <strong>直接点击前缀树上的任意节点</strong> 模拟“单独淘汰该节点 Aux 锚点”会引发多少僵尸 Full KV 与扇出重算损失。</p>
+          <p class="sec-desc">按 <strong>单步推进</strong> 观察不同策略在稳态下的因果演变，或 <strong>直接点击前缀树上的任意节点</strong> 模拟“单独淘汰该节点 Aux 锚点”会引发多少失效 Full KV 与扇出重算损失。</p>
         </div>
       </div>
 
@@ -1788,7 +1788,7 @@
         <div class="coupling-cols">
           <div class="coupling-item">
             <h5 style="color:var(--zombie);">① 可达性耦合（Reachability）</h5>
-            <p>Full KV 没有独立复用价值，其“存活”完全取决于子树内是否存在有效 Aux 锚点（Linear 检查点或连续 W 长度 SWA 窗口）。删 Aux 不联动收割 Full 必然制造僵尸显存。</p>
+            <p>Full KV 没有独立复用价值，其“存活”完全取决于子树内是否存在有效 Aux 锚点（Linear 检查点或连续 W 长度 SWA 窗口）。删 Aux 不联动收割 Full 必然制造失效滞留显存。</p>
           </div>
           <div class="coupling-item">
             <h5 style="color:var(--linear);">② 拓扑扇出重算耦合（Topology）</h5>
@@ -1817,7 +1817,7 @@
       <div class="card" id="dataDashboardCard"></div>
 
       <p class="footnote">
-        口径说明：所有实验均运行于 NVIDIA H800 (80GB) TP=2、AgentX 256K Trace（<code>semianalysisai/cc-traces-weka-062126-256k</code>，600s 稳态 Profiling，0.0% 错误率）。白盒诊断统计按 <code>req_id</code> 取窗口内最后一次匹配（key 长度 &gt;200）去重；僵尸 Full KV 占比以当前前缀树驻留 Full KV tokens 为分母；Ghost Regret 标签为基于驱逐墓碑表的启发式归因。
+        口径说明：所有实验均运行于 NVIDIA H800 (80GB) TP=2、AgentX 256K Trace（<code>semianalysisai/cc-traces-weka-062126-256k</code>，600s 稳态 Profiling，0.0% 错误率）。白盒诊断统计按 <code>req_id</code> 取窗口内最后一次匹配（key 长度 &gt;200）去重；失效 Full KV 占比以当前前缀树驻留 Full KV tokens 为分母；Ghost Regret 标签为基于驱逐墓碑表的启发式归因。
       </p>
     </section>
 
@@ -1882,7 +1882,7 @@
         flaws: [
           '严重显存孤岛：Qwen3.8 静态预留 266 个 Mamba 槽（38.3 GB）在 level=2 下仅用 <10%；Gemma-4 默认 ratio=0.8 把 88.9% 显存（36 GB/卡）锁死给 SWA，Full 仅剩 471K tokens。',
           '端到端尾延迟翻倍：Qwen3.8 静态池 TTFT P90 达 158–160s（统一池仅 64–70s）；Gemma-4 S1 TTFT P90 高达 192s、命中率跌至 25.9%。',
-          '人工调优脆弱：即使 Gemma-4 手工调到 ratio=0.10（S2），SWA 吃紧后仍产生 2,010 次内部墓碑与 36.5% 峰值僵尸 Full KV，换模型/负载即失效。'
+          '人工调优脆弱：即使 Gemma-4 手工调到 ratio=0.10（S2），SWA 吃紧后仍产生 2,010 次内部墓碑与 36.5% 峰值失效 Full KV，换模型/负载即失效。'
         ],
         drawSvg: () => `
           <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
@@ -1951,7 +1951,7 @@
         scope: 'SWA / Mamba / VLM 视觉缓存 / 投机解码多模型（论文原型基于 vLLM v0.6.3/0.6.4，~4,000 行 Python，均提速 1.80×；注：vLLM v1 后来未沿用两级 LCM 大页，改回调整 block_size 对齐单页大小）。',
         code: ['arXiv:2503.18292 (§4 LCM Allocator + page-layer)', '§5.1-5.3 LayerSupportsPrefixCache (3 APIs)', '§5.4 5-Step LCM Page Table Eviction'],
         flaws: [
-          '单类型大页 + Step 5 兜底仍遗留僵尸 Full KV：每个 Large Page 仅切分给单一层类型；当 Aux 吃紧触发 Step 3（驱逐某大页）或 Step 5（驱逐本类型小页）时，不会级联回收失去可达性的配对 Full KV 小页。',
+          '单类型大页 + Step 5 兜底仍遗留失效滞留 Full KV：每个 Large Page 仅切分给单一层类型；当 Aux 吃紧触发 Step 3（驱逐某大页）或 Step 5（驱逐本类型小页）时，不会级联回收失去可达性的配对 Full KV 小页。',
           '时间戳对齐未建模极端字节不对称：§5.1 以“每大页 1 小页”简化模型推导均衡淘汰，未将 10×（SWA）或 2,349×（Mamba）的显存占用代价 ΔB 引入跨层比价。',
           'Mamba 仅做固定 512 步长且缺乏前缀树拓扑感知：不感知前缀树分叉点与扇出（fan-out），无法区分高复用枢纽与一次性叶子（论文亦明确留待结合 Marconi 等算法改进）。',
           '前缀缓存评测负载偏“整篇文档末尾多问”（arXiv-QA）：共享前缀均位于文章尾部，提前删窗外 SWA 总能受益；但在多轮 Agent 中段频繁分叉场景下，提前删窗外 SWA 与跨层不对称淘汰耦合会被放大。'
@@ -2033,7 +2033,7 @@
 
             <rect x="272" y="190" width="188" height="42" rx="7" fill="url(#diagRedJenga)" stroke="var(--zombie)" stroke-width="1.5"/>
             <rect x="284" y="199" width="164" height="24" rx="5" fill="rgba(15,23,42,0.78)"/>
-            <text x="366" y="215" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">滞留 Full 大页 → 僵尸 KV</text>
+            <text x="366" y="215" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">滞留 Full 大页 → 失效 KV</text>
 
             <rect x="468" y="190" width="190" height="42" rx="7" fill="var(--full)"/>
             <text x="563" y="208" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">有效 Full 大页</text>
@@ -2042,7 +2042,7 @@
             <!-- Bottom comparison summary -->
             <rect x="16" y="250" width="648" height="68" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb)"/>
             <text x="30" y="272" font-size="12.5" font-weight="700" fill="var(--tomb)">定位对照：Jenga 攻克了异构物理碎片（浪费 38.2% → 0.04%，均提速 1.80×），但逻辑耦合仍留盲区</text>
-            <text x="30" y="292" font-size="11.5" fill="var(--text)">1. 大页单类型切分 + 纯时间戳无 ΔB 权重 → 面对 10×/2,349× 极端体积不对称与中段分叉仍遗留僵尸且缺扇出保护。</text>
+            <text x="30" y="292" font-size="11.5" fill="var(--text)">1. 大页单类型切分 + 纯时间戳无 ΔB 权重 → 面对 10×/2,349× 极端体积不对称与中段分叉仍遗留失效 KV 且缺扇出保护。</text>
             <text x="30" y="309" font-size="11.5" fill="var(--text)">2. 生产版 vLLM v1 后来弃用两级 LCM 大页，改回调整 block_size 对齐单页大小（即 Jenga §4.4 所评 MAX 路线）。</text>
           </svg>
         `
@@ -2060,7 +2060,7 @@
         code: ['v1/core/block_pool.py (FreeKVCacheBlockQueue)', 'v1/core/kv_cache_planning.py (_get_packed_kv_cache_groups)', 'v1/core/single_type_kv_cache_manager.py (remove_skipped_blocks)'],
         flaws: [
           '隐式前缀错位依然存在：根因不是“独立 LRU”，而是 SWA/Mamba 块被提前放回全局队头（deprioritize_blocks）优先回收，而同一前缀对应的 Full 块仍滞留在队尾！',
-          '无耦合回收机制：当旧请求滑窗外/被取代的 Mamba 块先被全局队列覆写后，挂在同一前缀上的 Full 块无法被无损命中，沦为隐式僵尸块。',
+          '无耦合回收机制：当旧请求滑窗外/被取代的 Mamba 块先被全局队列覆写后，挂在同一前缀上的 Full 块无法被无损命中，沦为隐式失效滞留块。',
           '全局队列只看块级 LRU 顺序与释放位置，不感知前缀树拓扑扇出，也未建模跨组重算代价差异。'
         ],
         drawSvg: () => `
@@ -2107,7 +2107,7 @@
             <rect x="16" y="246" width="648" height="74" rx="10" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
             <text x="32" y="269" font-size="13" font-weight="700" fill="var(--zombie)">关键洞察：统一物理池 ≠ 消除跨组前缀错位</text>
             <text x="32" y="290" font-size="12" fill="var(--text)">1. 同一页字节对齐解决了静态显存孤岛，但释放时机不对称导致“Aux 块早死、Full 块晚死”。</text>
-            <text x="32" y="308" font-size="12" fill="var(--text)">2. 匹配时 find_longest_cache_hit 取各组交集 → 缺失 Aux 锚点使滞留队尾的 Full 块沦为隐式僵尸。</text>
+            <text x="32" y="308" font-size="12" fill="var(--text)">2. 匹配时 find_longest_cache_hit 取各组交集 → 缺失 Aux 锚点使滞留队尾的 Full 块沦为隐式失效 KV。</text>
           </svg>
         `
       },
@@ -2115,7 +2115,7 @@
         id: 'sglang_unified_lru',
         short: 'SGLang 动态池 + LRU',
         dot: '#dc2626',
-        badge: 'ChainAllocator · short 优先（死亡螺旋）',
+        badge: 'ChainAllocator · short 优先（恶性循环）',
         badgeClass: 'zombie',
         title: 'SGLang 动态共享池 + 默认 LRU（ChainAllocator + short-first _reclaim）',
         phys: '开启 --enable-unified-memory：底层用 KVArena + ChainAllocator 构建双端对向生长字节池（Aux 向上生长 ↑，Full 向下生长 ↓），物理边界可动态移动。',
@@ -2124,8 +2124,8 @@
         code: ['kv/build.py (KVArena + ChainAllocator)', 'unified_radix_cache.py#L1011-L1055 (_reclaim)', 'kv/alloc/chain.py#L725-L743 (_units_fit_on)'],
         flaws: [
           '棘轮自噬锁死（隐式分区）：Gemma-4 一次 8K chunk 需 800 MiB SWA vs 80 MiB Full → 剩余空隙小但 >80 MiB 时只有 SWA 进 short → 强迫 SWA 先把自己删光，绝不动旁边的 Full！',
-          '删 Aux 不联动收割 Full：每次删内部 Aux 只置 None（墓碑），失去锚点的 Full KV 纹丝不动，反向挤压 Aux 空间，形成正反馈死亡螺旋。',
-          '实测灾难：Gemma-4 S3 僵尸 Full KV 滚雪球至 98.42%（365 万 tok），SWA 被压到 22K，命中率跌至 14.37%（白盒有效 6.83%），吞吐暴跌 12×；Qwen3.8 G3-L3 僵尸峰值达 42.66%！'
+          '删 Aux 不联动收割 Full：每次删内部 Aux 只置 None（墓碑），失去锚点的 Full KV 纹丝不动，反向挤压 Aux 空间，形成正反馈恶性循环。',
+          '实测灾难：Gemma-4 S3 失效 Full KV 滚雪球至 98.42%（365 万 tok），SWA 被压到 22K，命中率跌至 14.37%（白盒有效 6.83%），吞吐暴跌 12×；Qwen3.8 G3-L3 失效 KV 峰值达 42.66%！'
         ],
         drawSvg: () => `
           <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
@@ -2177,9 +2177,9 @@
             <path d="M 110 172 L 66 172" stroke="#fff" stroke-width="3"/>
             <polygon points="62,172 72,166 72,178" fill="#fff"/>
 
-            <!-- Zombie Full KV 90% -->
+            <!-- Invalidated Full KV 90% -->
             <rect x="64" y="138" width="560" height="68" rx="4" fill="url(#diagRed3)" class="zombie-pulse"/>
-            <text x="344" y="168" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">僵尸 Full KV 滚雪球占满整池：峰值 98.42%（365 万 tokens · 35.8 GB）</text>
+            <text x="344" y="168" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">失效滞留 Full KV 滚雪球占满整池：峰值 98.42%（365 万 tokens · 35.8 GB）</text>
             <text x="344" y="189" text-anchor="middle" font-size="12" fill="#fee2e2">← 删 SWA 不收割 Full，新 Full 继续吞并边界，把 SWA 挤到死角 ←</text>
 
             <!-- Live Full tiny -->
@@ -2188,9 +2188,9 @@
 
             <!-- Feedback loop diagram -->
             <rect x="16" y="226" width="648" height="92" rx="10" fill="var(--surface)" stroke="var(--zombie-border)" stroke-width="1.5"/>
-            <text x="32" y="249" font-size="13" font-weight="800" fill="var(--zombie)">正反馈死亡螺旋（Zombie Full KV Death Spiral）</text>
+            <text x="32" y="249" font-size="13" font-weight="800" fill="var(--zombie)">正反馈恶性循环（Invalidated KV Positive Feedback Loop）</text>
             <text x="32" y="272" font-size="12.5" fill="var(--text)">① 8K Chunk 申请 800MB SWA → 仅 SWA 进 short → ② 疯狂删内部 SWA 留墓碑（不删 Full）</text>
-            <text x="32" y="292" font-size="12.5" fill="var(--text)">→ ③ 失去锚点的 Full 变僵尸仍占显存，继续挤压 SWA → ④ 子请求命中墓碑全量重算 → 吞吐崩塌 12×</text>
+            <text x="32" y="292" font-size="12.5" fill="var(--text)">→ ③ 失去锚点的 Full 变为失效 KV 仍占显存，继续挤压 SWA → ④ 子请求命中墓碑全量重算 → 吞吐崩塌 12×</text>
             <text x="32" y="310" font-size="11.5" fill="var(--text-muted)">配对复现（61 条完全相同请求）：S3 命中仅 58.95% / 中位延迟 242s；S4 79.33% / 12.6s（快 19.3×）。</text>
           </svg>
         `
@@ -2210,7 +2210,7 @@
           '无子树扇出（Fan-out）感知：按单链跨度算 restore_cost，在 Qwen3.8 G4-L3 上误删深度 33.8K 的高共享分支 Mamba 节点，6 秒和 17 秒后连坑两条子请求（命中归零）。',
           '无显存分母 ΔB 且无法跨池比价：只管 Mamba 单池，无法权衡“删 1 个 147 MB 共享 Mamba 节点 vs 删旁边冷掉的 2,349 个 Full KV token”。',
           '无法迁移到 SWA：SWA 是变长节点 + 连续 W 窗口语义（删中段代价≈0、删尾窗代价=整链），FlashStates 的等大单点检查点假设在 SWA 上根本不成立。',
-          '同样不联动收割僵尸 Full KV：G4-L3 仍出现 508–608 次内部墓碑与 11.07%（131K tokens）峰值僵尸 KV。'
+          '同样不联动收割失效 Full KV：G4-L3 仍出现 508–608 次内部墓碑与 11.07%（131K tokens）峰值失效 KV。'
         ],
         drawSvg: () => `
           <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
@@ -2226,7 +2226,7 @@
             <text x="30" y="136" font-size="12" fill="var(--text-secondary)">· 退回普通叶节点 LRU</text>
             <text x="30" y="156" font-size="12" fill="var(--text-secondary)">· 与 Mamba 无统一标尺</text>
             <text x="30" y="176" font-size="12" fill="var(--zombie)" font-weight="600">· Mamba 被删后遗留</text>
-            <text x="30" y="194" font-size="12" fill="var(--zombie)" font-weight="600">  131K 僵尸 Full KV</text>
+            <text x="30" y="194" font-size="12" fill="var(--zombie)" font-weight="600">  131K 失效 Full KV</text>
             <text x="30" y="218" font-size="11" fill="var(--text-muted)" class="mono">get_priority = last_access</text>
 
             <!-- Middle: Mamba StateCost -->
@@ -2244,7 +2244,7 @@
             <text x="500" y="138" font-size="12" fill="var(--text-muted)">· 代码未挂载</text>
             <text x="500" y="158" font-size="12" fill="var(--text-muted)">· 节点变长（缺 ΔB）</text>
             <text x="500" y="178" font-size="12" fill="var(--text-muted)">· 连续 W 窗语义不兼容</text>
-            <text x="500" y="202" font-size="12" fill="var(--zombie)" font-weight="600">→ 退回 S3 死亡螺旋</text>
+            <text x="500" y="202" font-size="12" fill="var(--zombie)" font-weight="600">→ 退回 S3 恶性循环</text>
 
             <!-- Bottom comparison -->
             <rect x="16" y="248" width="648" height="70" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb-border)"/>
@@ -2266,9 +2266,9 @@
         scope: '源码硬编码限制：仅限单窗口 SWA 且无 Linear 状态（families.count(TREE_WINDOW)==1 and TREE_STATE not in families）。',
         code: ['unified_tree_core_interface.py#L172-L195 (uses_joint_lru)', 'unified_tree_core.py#L1853-L1912 (start_joint_eviction)', 'unified_radix_cache.py#L1541-L1586 (_evict_by_joint_lru)'],
         flaws: [
-          '成功止住 S3 死亡螺旋（Gemma-4 S4 TTFT P50 1.43s 最优，命中率 79.33%），因为冷 Full 叶子能与 SWA 一起排队被回收。',
+          '成功止住 S3 正反馈恶化（Gemma-4 S4 TTFT P50 1.43s 最优，命中率 79.33%），因为冷 Full 叶子能与 SWA 一起排队被回收。',
           '显式禁用 Linear/Mamba 模型，无法与 FlashStates 统一：碰到 KDA/GDN/Mamba 或多窗口直接失效回退到默认 LRU。',
-          '纯时间戳盲视 10:1 字节差与扇出：不优先清理代价≈0 的中段冗余 SWA，却可能误删 fanout=20 的热点分支窗口；且剥离 SWA 时硬编码 collapse_leaves=False，仍产生 2,980 次内部墓碑和 12.8%（208K）峰值僵尸 KV。',
+          '纯时间戳盲视 10:1 字节差与扇出：不优先清理代价≈0 的中段冗余 SWA，却可能误删 fanout=20 的热点分支窗口；且剥离 SWA 时硬编码 collapse_leaves=False，仍产生 2,980 次内部墓碑和 12.8%（208K）峰值失效 KV。',
           '高水位 ITL 尾部卡顿：S4 平均 ITL 飙至 933.8 ms，输出吞吐（31.7 tok/s）反落后于调优静态池 S2（51.0 tok/s）。'
         ],
         drawSvg: () => `
@@ -2301,7 +2301,7 @@
             <text x="396" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">冗余中段 SWA</text>
             <text x="396" y="105" text-anchor="middle" font-size="10.5" fill="#ccfbf1">t=140s · 代价≈0</text>
 
-            <text x="32" y="142" font-size="11.5" fill="var(--text)">堆顶弹出 SWA 时强制 <tspan class="mono" font-weight="700">collapse_leaves=False</tspan>（只剥 SWA、绝不联动删 Full → 仍留僵尸）</text>
+            <text x="32" y="142" font-size="11.5" fill="var(--text)">堆顶弹出 SWA 时强制 <tspan class="mono" font-weight="700">collapse_leaves=False</tspan>（只剥 SWA、绝不联动删 Full → 仍留失效 KV）</text>
 
             <!-- Disabled Linear Box -->
             <rect x="472" y="34" width="192" height="122" rx="10" fill="var(--bg-subtle)" stroke="var(--zombie-border)" stroke-dasharray="5 4"/>
@@ -2312,12 +2312,12 @@
             <text x="488" y="140" font-size="12" fill="var(--text-muted)">  多窗口 SWA 均不生效</text>
 
             <!-- ChainAllocator Balanced-ish -->
-            <text x="16" y="180" font-size="12" font-weight="700" fill="var(--text-muted)">物理层：止住了 98% 死亡螺旋，但仍残留 ~10–13% 僵尸 KV 与高水位 ITL 抖动</text>
+            <text x="16" y="180" font-size="12" font-weight="700" fill="var(--text-muted)">物理层：止住了 98% 正反馈恶化，但仍残留 ~10–13% 失效 KV 与高水位 ITL 抖动</text>
             <rect x="16" y="190" width="648" height="54" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
             <rect x="18" y="192" width="248" height="50" rx="7" fill="var(--swa)"/>
             <text x="142" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">SWA 约 165K–213K tokens (~45%)</text>
             <rect x="268" y="192" width="66" height="50" fill="url(#diagRed5)"/>
-            <text x="301" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">僵尸~12%</text>
+            <text x="301" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">失效~12%</text>
             <rect x="336" y="192" width="326" height="50" rx="7" fill="var(--full)"/>
             <text x="499" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">有效 Full KV 约 2.07M–3.24M tokens</text>
 
@@ -2454,7 +2454,7 @@
     const SCENARIOS = [
       {
         id: 'swa_spiral',
-        name: 'SWA 死亡螺旋 (Gemma-4 S3)',
+        name: 'SWA 正反馈恶化 (Gemma-4 S3)',
         dot: '#dc2626',
         family: 'SWA',
         poolMode: 'unified',
@@ -2462,7 +2462,7 @@
         steps: [
           {
             title: 'Step 0 · 稳态初始前缀树（高复用健康状态）',
-            desc: '共享显存池已接近满载：Full KV 缓存多条 Agent 分支，SWA 守住分支和尾部的连续 W=1024 窗口（以及中段残留 SWA）。当前有效命中率健康，僵尸比例 0%。',
+            desc: '共享显存池已接近满载：Full KV 缓存多条 Agent 分支，SWA 守住分支和尾部的连续 W=1024 窗口（以及中段残留 SWA）。当前有效命中率健康，失效 KV 比例 0%。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: 't=120s' },
               n1: { full: 'live', aux: 'present', t: 't=115s' },
@@ -2475,7 +2475,7 @@
             hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
             metrics: [
               { lbl: '有效命中率', val: '68%', color: 'var(--good)' },
-              { lbl: '僵尸 Full KV', val: '0%', color: 'var(--good)' },
+              { lbl: '失效 Full KV', val: '0%', color: 'var(--good)' },
               { lbl: 'SWA 占用', val: '38%', color: 'var(--swa)' }
             ],
             queue: '<b>当前池状态：</b>剩余总空隙约 <code>250 MiB</code>（6%）。注意：冷会话 <code>n6</code> 早已冷掉（t=20s），且 <code>n2</code> 中段 SWA 属于非尾窗冗余。'
@@ -2501,8 +2501,8 @@
             queue: '<b>_reclaim() 决策：</b><code>short = {WINDOW_1023}</code> → 规则强迫先在 SWA 链表内部按 LRU 疯狂剥离 SWA，<b>哪怕冷 Full 叶子就在旁边也绝不动 Full 1 字节！</b>'
           },
           {
-            title: 'Step 2 · 剥离 SWA 留墓碑 → 第一批僵尸 Full KV 诞生',
-            desc: 'SWA 链表的最老节点 n6、n2、n5、n4 的 SWA 接连被剥离（变为墓碑 🪦），但它们的 Full KV 纹丝不动！失去尾窗支撑的 n6、n2+n4、n5 的 Full KV 立刻变红沦为不可达僵尸。',
+            title: 'Step 2 · 剥离 SWA 留墓碑 → 第一批失效 Full KV 产生',
+            desc: 'SWA 链表的最老节点 n6、n2、n5、n4 的 SWA 接连被剥离（变为墓碑 🪦），但它们的 Full KV 纹丝不动！失去尾窗支撑的 n6、n2+n4、n5 的 Full KV 立刻变红沦为不可达的失效 KV。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: 't=120s' },
               n1: { full: 'live', aux: 'present', t: 't=115s' },
@@ -2514,27 +2514,27 @@
             },
             hbm: { aux: 19, fullLive: 32, fullZombie: 45, free: 4 },
             metrics: [
-              { lbl: '僵尸 Full KV', val: '58% ↑', color: 'var(--zombie)' },
+              { lbl: '失效 Full KV', val: '58% ↑', color: 'var(--zombie)' },
               { lbl: 'SWA 萎缩至', val: '19% ↓', color: 'var(--tomb)' },
               { lbl: '内部墓碑', val: '+4 处', color: 'var(--tomb)' }
             ],
-            queue: '<b>关键恶化：</b>SWA 腾出的空间很快又被新请求的 Full KV 占走；而 45% 的总显存已被完全不可达的红色僵尸 Full KV 死死占坑！'
+            queue: '<b>关键恶化：</b>SWA 腾出的空间很快又被新请求的 Full KV 占走；而 45% 的总显存已被完全不可达的红色失效 Full KV 死死占坑！'
           },
           {
             title: 'Step 3 · 棘轮自噬锁死（Full 98% : SWA 2%）+ Ghost Regret 雪崩',
-            desc: '几轮循环后，共享池边界被单向推死：僵尸 Full KV 膨胀至 94%–98.4%（365 万 tokens），SWA 被压到只剩 22K！当子代理 B/C 续轮到达时，撞上已被剥离的 n1/n3 墓碑，有效命中暴跌至 6.8%，229K 长前缀全量重算！',
+            desc: '几轮循环后，共享池边界被单向推死：失效 Full KV 膨胀至 94%–98.4%（365 万 tokens），SWA 被压到只剩 22K！当子代理 B/C 续轮到达时，撞上已被剥离的 n1/n3 墓碑，有效命中暴跌至 6.8%，229K 长前缀全量重算！',
             nodes: {
               n0: { full: 'zombie', aux: 'tomb', t: '🪦 根窗亦失' },
               n1: { full: 'zombie', aux: 'tomb', t: '🪦 共享窗被删!' },
-              n2: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' },
+              n2: { full: 'zombie', aux: 'tomb', t: '🪦 失效占坑' },
               n3: { full: 'zombie', aux: 'regret', t: '💥 撞墓碑重算!' },
-              n4: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' },
+              n4: { full: 'zombie', aux: 'tomb', t: '🪦 失效占坑' },
               n5: { full: 'zombie', aux: 'regret', t: '💥 撞墓碑重算!' },
-              n6: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸占坑' }
+              n6: { full: 'zombie', aux: 'tomb', t: '🪦 失效占坑' }
             },
             hbm: { aux: 4, fullLive: 2, fullZombie: 94, free: 0 },
             metrics: [
-              { lbl: '实测峰值僵尸', val: '98.42%', color: 'var(--zombie)' },
+              { lbl: '实测峰值失效 KV', val: '98.42%', color: 'var(--zombie)' },
               { lbl: '白盒有效命中', val: '6.83%', color: 'var(--zombie)' },
               { lbl: '输出吞吐', val: '4.25 (-12×)', color: 'var(--zombie)' }
             ],
@@ -2565,14 +2565,14 @@
             hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
             metrics: [
               { lbl: '堆顶候选', val: 'n6 (t=20s)', color: 'var(--good)' },
-              { lbl: '僵尸 Full KV', val: '0%', color: 'var(--good)' },
+              { lbl: '失效 Full KV', val: '0%', color: 'var(--good)' },
               { lbl: 'Linear 支持', val: '禁用 ✗', color: 'var(--zombie)' }
             ],
             queue: '<b>堆排序（仅看时间）：</b><code>n6 Full(20s) &lt; n1 SWA(78s) &lt; n5(104s) &lt; n4(108s) &lt; n2冗余SWA(112s)</code>'
           },
           {
-            title: 'Step 1 · 先整叶删掉冷 Full 叶子 n6 → 止住死亡螺旋',
-            desc: '弹出堆顶的冷 Full 叶子 n6 并整叶回收（同时释放其 Full 和 SWA），冷僵尸不会无限堆积，两池边界能够动态平衡，TTFT 大幅下降。',
+            title: 'Step 1 · 先整叶删掉冷 Full 叶子 n6 → 止住正反馈恶化',
+            desc: '弹出堆顶的冷 Full 叶子 n6 并整叶回收（同时释放其 Full 和 SWA），冷的失效 KV 不会无限堆积，两池边界能够动态平衡，TTFT 大幅下降。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: 't=120s' },
               n1: { full: 'live', aux: 'target', t: 't=78s → 下一堆顶!' },
@@ -2591,24 +2591,24 @@
             queue: '<b>但隐患浮现：</b>如果还需要更多空间，堆顶轮到 <code>n1 SWA (t=78s)</code>——尽管 <code>n1</code> 是 <code>fanout=3</code> 的共享枢纽，而 <code>n2</code> 是代价≈0 的中段冗余 SWA（t=112s）！'
           },
           {
-            title: 'Step 2 · 时间戳盲区：错删高扇出 SWA + collapse_leaves=False 仍留僵尸',
-            desc: '因为纯看时间戳，joint_lru 跳过代价≈0 的 n2 中段 SWA，反去剥离更早访问的分支 SWA（且硬编码 collapse_leaves=False 不删对应 Full KV），导致 S4 仍有 2,980 次内部墓碑（最高 fanout=20）和 12.8% 峰值僵尸。',
+            title: 'Step 2 · 时间戳盲区：错删高扇出 SWA + collapse_leaves=False 仍留失效 KV',
+            desc: '因为纯看时间戳，joint_lru 跳过代价≈0 的 n2 中段 SWA，反去剥离更早访问的分支 SWA（且硬编码 collapse_leaves=False 不删对应 Full KV），导致 S4 仍有 2,980 次内部墓碑（最高 fanout=20）和 12.8% 峰值失效 KV。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: 't=120s' },
               n1: { full: 'live', aux: 'tomb', t: '🪦 共享窗被剥!' },
               n2: { full: 'live', aux: 'present', t: 't=112s (白占800MB)' },
               n3: { full: 'live', aux: 'present', t: 't=110s' },
               n4: { full: 'live', aux: 'present', t: 't=108s' },
-              n5: { full: 'zombie', aux: 'tomb', t: '🪦 未删Full留僵尸' },
+              n5: { full: 'zombie', aux: 'tomb', t: '🪦 未删Full留失效' },
               n6: { full: 'evicted', aux: 'evicted', t: '已释放' }
             },
             hbm: { aux: 34, fullLive: 51, fullZombie: 12, free: 3 },
             metrics: [
               { lbl: 'S4 内部墓碑', val: '2,980 次', color: 'var(--tomb)' },
-              { lbl: '峰值僵尸 KV', val: '12.83%', color: 'var(--tomb)' },
+              { lbl: '峰值失效 KV', val: '12.83%', color: 'var(--tomb)' },
               { lbl: '输出吞吐', val: '31.7 vs 51.0', color: 'var(--zombie)' }
             ],
-            queue: '<b>S4 残余病灶：</b>① 无视 10:1 字节差与中段冗余；② 无视子树扇出（fanout≤20）；③ 剥离 SWA 不收割僵尸；④ 完全不支持 Linear/GDN 模型。'
+            queue: '<b>S4 残余病灶：</b>① 无视 10:1 字节差与中段冗余；② 无视子树扇出（fanout≤20）；③ 剥离 SWA 不收割失效 KV；④ 完全不支持 Linear/GDN 模型。'
           }
         ]
       },
@@ -2661,22 +2661,22 @@
             queue: '<b>FlashStates (state_cost) 算分盲区：</b><code>n1</code> 距父槽 <code>34K</code>（<code>fanout=3</code>，真实保护 3×34K=102K），<code>n6</code> 距父槽 <code>64K</code>（单链 <code>fanout=1</code>）。因为 <code>state_cost</code> 不算扇出，认为 <code>34K &lt; 64K</code> → <b>选中淘汰 n1！</b>'
           },
           {
-            title: 'Step 2 · state_cost 误删共享枢纽 n1 + 删后不收割僵尸 Full KV',
-            desc: 'n1 的 Mamba 槽被淘汰成墓碑，而 n6（冷单链）被保下；同时失去底层锚点的子树 Full KV 变成僵尸占着 HBM（G3-L3 峰值 42.66%，G4-L3 峰值 11.07%）。',
+            title: 'Step 2 · state_cost 误删共享枢纽 n1 + 删后不收割失效 Full KV',
+            desc: 'n1 的 Mamba 槽被淘汰成墓碑，而 n6（冷单链）被保下；同时失去底层锚点的子树 Full KV 变为失效 KV 占着 HBM（G3-L3 峰值 42.66%，G4-L3 峰值 11.07%）。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: '槽 #1 (24K)' },
               n1: { full: 'live', aux: 'tomb', t: '🪦 共享槽被误删!' },
-              n2: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸 Full' },
+              n2: { full: 'zombie', aux: 'tomb', t: '🪦 失效 Full' },
               n3: { full: 'live', aux: 'present', t: '槽 #4 (86K)' },
-              n4: { full: 'zombie', aux: 'tomb', t: '🪦 僵尸 Full' },
+              n4: { full: 'zombie', aux: 'tomb', t: '🪦 失效 Full' },
               n5: { full: 'live', aux: 'present', t: '槽 #6 (80K)' },
               n6: { full: 'live', aux: 'present', t: '单链反而保留' }
             },
             hbm: { aux: 28, fullLive: 46, fullZombie: 24, free: 2 },
             metrics: [
               { lbl: '内部墓碑数', val: '508–736 次', color: 'var(--zombie)' },
-              { lbl: 'G3-L3 僵尸峰值', val: '42.66%', color: 'var(--zombie)' },
-              { lbl: 'G4-L3 僵尸峰值', val: '11.07%', color: 'var(--tomb)' }
+              { lbl: 'G3-L3 失效峰值', val: '42.66%', color: 'var(--zombie)' },
+              { lbl: 'G4-L3 失效峰值', val: '11.07%', color: 'var(--tomb)' }
             ],
             queue: '<b>随后发生（G4-L3 真实日志）：</b>在 <code>33.8K</code> 共享节点被删后仅 <b>6.27s</b> 和 <b>17.67s</b>，两条子请求连续到达，全部命中墓碑退回 0（<code>EVICTED_TOMBSTONE</code> 占总失配 <b>76.2%</b>）！'
           }
@@ -2704,15 +2704,15 @@
             },
             hbm: { aux: 38, fullLive: 56, fullZombie: 0, free: 6 },
             metrics: [
-              { lbl: '僵尸 Full KV', val: '0% (不变量)', color: 'var(--good)' },
+              { lbl: '失效 Full KV', val: '0% (不变量)', color: 'var(--good)' },
               { lbl: '共享枢纽 n1', val: '高分保护 ★', color: 'var(--good)' },
               { lbl: '跨池边界', val: '边际均衡', color: 'var(--good)' }
             ],
             queue: '<b>统一排序结果（低性价比优先淘汰）：</b>① SWA 中段冗余 <code>n2</code>（ΔC≈0, 释 10× 字节）→ ② 冷闭包 <code>n6</code>（Aux+Full 原子打包收割）→ ③ 共享枢纽 <code>n1</code>（fanout×重算极高，坚决保留）。'
           },
           {
-            title: 'Step 1 · 零僵尸原子收割 &amp; 优先回收冗余 Aux → 彻底解放共享池',
-            desc: '先收割代价≈0 的中段冗余 SWA（若为 SWA 模型），再将冷会话 n6 的 Aux 与失去支撑的 Full KV 打包原子回收——零僵尸残留、绝不误删高扇出枢纽 n1，两池边界随负载自动收敛到边际均衡。',
+            title: 'Step 1 · 零失效原子收割 &amp; 优先回收冗余 Aux → 彻底解放共享池',
+            desc: '先收割代价≈0 的中段冗余 SWA（若为 SWA 模型），再将冷会话 n6 的 Aux 与失去支撑的 Full KV 打包原子回收——零失效滞留、绝不误删高扇出枢纽 n1，两池边界随负载自动收敛到边际均衡。',
             nodes: {
               n0: { full: 'live', aux: 'present', t: '完整保留 ★' },
               n1: { full: 'live', aux: 'present', t: '共享锚点存活 ★' },
@@ -2724,11 +2724,11 @@
             },
             hbm: { aux: 24, fullLive: 46, fullZombie: 0, free: 30 },
             metrics: [
-              { lbl: '僵尸 Full KV', val: '0.0%', color: 'var(--good)' },
+              { lbl: '失效 Full KV', val: '0.0%', color: 'var(--good)' },
               { lbl: '可用净空间', val: '+24% 干净释放', color: 'var(--good)' },
               { lbl: '适用模型', val: 'Linear + SWA', color: 'var(--good)' }
             ],
-            queue: '<b>核心 Insight 闭环：</b>① <b>可达性闭包</b>消灭 42.7%–98.4% 僵尸；② <b>拓扑扇出</b>消灭共享节点 Ghost Regret；③ <b>ΔC/ΔB 跨池比价</b>让共享池边界自动最优，Linear 与 SWA 用同一套原理统一！'
+            queue: '<b>核心 Insight 闭环：</b>① <b>可达性闭包</b>消灭 42.7%–98.4% 失效滞留 KV；② <b>拓扑扇出</b>消灭共享节点 Ghost Regret；③ <b>ΔC/ΔB 跨池比价</b>让共享池边界自动最优，Linear 与 SWA 用同一套原理统一！'
           }
         ]
       }
@@ -2809,7 +2809,7 @@
           orphanedFullTokens = node.tokens;
           recomputeTokens = node.depth;
           impactedNodes = [nodeId];
-          note = `删掉叶子 <code>${nodeId}</code> 的尾窗 SWA 会导致该链末尾失去连续 W 窗口：若不联动清理，其 ${node.tokens.toLocaleString()} Full KV 立刻变僵尸，下次续轮需重算最多 ${node.depth.toLocaleString()} tokens。`;
+          note = `删掉叶子 <code>${nodeId}</code> 的尾窗 SWA 会导致该链末尾失去连续 W 窗口：若不联动清理，其 ${node.tokens.toLocaleString()} Full KV 立刻变为失效 KV，下次续轮需重算最多 ${node.depth.toLocaleString()} tokens。`;
         } else {
           // Fork hub n1 or root n0
           orphanedFullTokens = node.tokens;
@@ -2825,7 +2825,7 @@
           orphanedFullTokens = node.tokens;
           recomputeTokens = node.tokens;
           impactedNodes = [nodeId];
-          note = `叶子 <code>${nodeId}</code> 下方无更深 Mamba 锚点：一旦删掉其 73.4 MiB 槽位，这 ${node.tokens.toLocaleString()} 个 Full KV（${fullBytesMB.toFixed(0)} MiB）立刻沦为<strong>严格不可达僵尸</strong>，应打包原子收割。`;
+          note = `叶子 <code>${nodeId}</code> 下方无更深 Mamba 锚点：一旦删掉其 73.4 MiB 槽位，这 ${node.tokens.toLocaleString()} 个 Full KV（${fullBytesMB.toFixed(0)} MiB）立刻沦为<strong>严格不可达的失效 KV</strong>，应打包原子收割。`;
         } else {
           // Internal hub
           orphanedFullTokens = node.tokens;
@@ -2872,13 +2872,13 @@
       document.getElementById('hbmBar').innerHTML = `
         <div class="hbm-seg ${auxCls}" style="width:${st.hbm.aux}%">${st.hbm.aux >= 11 ? auxName + ' ' + st.hbm.aux + '%' : ''}</div>
         <div class="hbm-seg free" style="width:${st.hbm.free}%">${st.hbm.free >= 10 ? '空闲 ' + st.hbm.free + '%' : ''}</div>
-        <div class="hbm-seg full-zombie ${st.hbm.fullZombie > 30 ? 'zombie-pulse' : ''}" style="width:${st.hbm.fullZombie}%">${st.hbm.fullZombie >= 14 ? '僵尸 Full ' + st.hbm.fullZombie + '%' : ''}</div>
+        <div class="hbm-seg full-zombie ${st.hbm.fullZombie > 30 ? 'zombie-pulse' : ''}" style="width:${st.hbm.fullZombie}%">${st.hbm.fullZombie >= 14 ? '失效 Full ' + st.hbm.fullZombie + '%' : ''}</div>
         <div class="hbm-seg full-live" style="width:${st.hbm.fullLive}%">${st.hbm.fullLive >= 14 ? '有效 Full ' + st.hbm.fullLive + '%' : ''}</div>
       `;
       document.getElementById('hbmLegend').innerHTML = `
         <span class="legend-item"><span class="swatch" style="background:var(--${sc.family === 'LINEAR' ? 'linear' : 'swa'})"></span>${auxName} (${st.hbm.aux}%)</span>
         <span class="legend-item"><span class="swatch" style="background:var(--full)"></span>有效 Full KV (${st.hbm.fullLive}%)</span>
-        <span class="legend-item"><span class="swatch zombie-pat"></span>僵尸 Full KV (${st.hbm.fullZombie}%)</span>
+        <span class="legend-item"><span class="swatch zombie-pat"></span>失效 Full KV (${st.hbm.fullZombie}%)</span>
         <span class="legend-item"><span class="swatch" style="background:var(--bg-subtle);border:1px solid var(--border-strong)"></span>可用空闲 (${st.hbm.free}%)</span>
       `;
 
@@ -3178,8 +3178,8 @@ SWA  = 25L × 2(KV) × (8/2 heads) × 256d × 2B = <b>102,400 B/tok</b> (100 KiB
         `;
 
         document.getElementById('calcInsightCallout').innerHTML = `
-          <h4>为什么这直接引发 Gemma-4 S3 死亡螺旋？</h4>
-          <p>一次 ${(calcState.chunkSize/1024).toFixed(0)}K Prefill 需要 <b>${chunkSwaMB.toFixed(0)} MiB SWA</b> 但只需 <b>${chunkFullMB.toFixed(0)} MiB Full</b>（10 倍差距）。稳态下只要空隙落在 ${chunkFullMB.toFixed(0)}–${chunkSwaMB.toFixed(0)} MiB 之间，就必然只有 SWA 触发 <code>short</code> 并疯狂自噬，把 Full KV 留成 98.4% 僵尸！</p>
+          <h4>为什么这直接引发 Gemma-4 S3 正反馈恶化？</h4>
+          <p>一次 ${(calcState.chunkSize/1024).toFixed(0)}K Prefill 需要 <b>${chunkSwaMB.toFixed(0)} MiB SWA</b> 但只需 <b>${chunkFullMB.toFixed(0)} MiB Full</b>（10 倍差距）。稳态下只要空隙落在 ${chunkFullMB.toFixed(0)}–${chunkSwaMB.toFixed(0)} MiB 之间，就必然只有 SWA 触发 <code>short</code> 并疯狂自噬，把 Full KV 留成 98.4% 失效滞留！</p>
         `;
       } else {
         document.getElementById('calcP3Val').textContent = (calcState.qwenCkptInterval / 1024).toFixed(0) + 'K tokens';
@@ -3246,7 +3246,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
 
         document.getElementById('calcInsightCallout').innerHTML = `
           <h4>为什么这直接制造了 level=2 vs level=3 两难？</h4>
-          <p>单槽高达 <b>73.4 MiB/卡（= 2,349 Full tok）</b>：<code>level=2</code>（只存 1 槽/链）虽然极省显存，但一旦在 Prompt-End 分叉就清零整条长前缀；<code>level=3</code>（每 8K 存 1 槽）则征收高达 <b>+28.7%</b> 的 Mamba 显存税，立刻把统一池挤爆并引发 508–736 次内部墓碑与 42.7% 僵尸 KV！</p>
+          <p>单槽高达 <b>73.4 MiB/卡（= 2,349 Full tok）</b>：<code>level=2</code>（只存 1 槽/链）虽然极省显存，但一旦在 Prompt-End 分叉就清零整条长前缀；<code>level=3</code>（每 8K 存 1 槽）则征收高达 <b>+28.7%</b> 的 Mamba 显存税，立刻把统一池挤爆并引发 508–736 次内部墓碑与 42.7% 失效 KV！</p>
         `;
       }
     }
@@ -3262,13 +3262,13 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
         num: 'INSIGHT 01',
         color: 'var(--zombie)',
         soft: 'var(--zombie-soft)',
-        title: '非对称可达性耦合（Reachability Coupling）：Full KV 离开 Aux 锚点即成“僵尸”',
+        title: '非对称可达性耦合（Reachability Coupling）：Full KV 离开 Aux 锚点即沦为“失效滞留 KV”',
         lead: '纯 Transformer 前缀缓存是单调自洽的，但 Hybrid 模型中 Full KV 只有在对应位置存在有效 Aux 锚点（Linear 不可回滚状态 / SWA 连续 W 窗口）时才可复用。',
         pills: [
-          { cls: 'zombie', txt: 'Gemma-4 S3 峰值 98.42% 僵尸 (365万 tok)' },
-          { cls: 'linear', txt: 'Qwen3.8 G3-L3 峰值 42.66% 僵尸 (44.6万 tok)' }
+          { cls: 'zombie', txt: 'Gemma-4 S3 峰值 98.42% 失效 KV (365万 tok)' },
+          { cls: 'linear', txt: 'Qwen3.8 G3-L3 峰值 42.66% 失效 KV (44.6万 tok)' }
         ],
-        detail: '现有推理引擎（无论是 SGLang 内部 tombstone 还是 vLLM 提前释放跳过块）在淘汰 Aux 状态时都<strong>不联动回收失去可达性的 Full KV</strong>。这些不可达的僵尸 Full KV 继续占据数十 GB HBM，反向挤压有效缓存空间，最终在 SWA 统一池上酿成输出吞吐雪崩 12× 的正反馈死亡螺旋。'
+        detail: '现有推理引擎（无论是 SGLang 内部 tombstone 还是 vLLM 提前释放跳过块）在淘汰 Aux 状态时都<strong>不联动回收失去可达性的 Full KV</strong>。这些不可达的失效滞留 Full KV 继续占据数十 GB HBM，反向挤压有效缓存空间，最终在 SWA 统一池上酿成输出吞吐雪崩 12× 的正反馈恶性循环。'
       },
       {
         num: 'INSIGHT 02',
@@ -3356,7 +3356,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
     const GEMMA_RUNS = [
       { id: 'S1', sub: 'static_default (r=0.80)', name: 'S1 static_default (r=0.80)',   req: 44, ttftAvg: 94.60, ttftP50: 87.46, ttftP90: 192.15, itlP50: 35.2,   itlAvg: 75.4,   outTput: 37.69, effTput: 7404,  hitOff: 25.90, fullHit: 23.38, effHit: 22.85, gapTok: 28558,   forkTok: 23070, tombTok: 5488,    regretFull: 5491,    intTombFull: 0,    zmbAvg: 0.16,  zmbMax: 1.55,  zmbMaxFull: 1.80,  fullPk: 471,  swaPk: 72 },
       { id: 'S2', sub: 'static_tuned (r=0.10)',   name: 'S2 static_tuned (r=0.10)',     req: 74, ttftAvg: 16.76, ttftP50: 1.61,  ttftP90: 34.69,  itlP50: 36.2,   itlAvg: 269.5,  outTput: 51.02, effTput: 14037, hitOff: 79.86, fullHit: 68.29, effHit: 67.74, gapTok: 60742,   forkTok: 55249, tombTok: 5493,    regretFull: 121941,  intTombFull: 2010, zmbAvg: 9.49,  zmbMax: 28.66, zmbMaxFull: 36.46, fullPk: 2120, swaPk: 208 },
-      { id: 'S3', sub: 'unified_lru (死亡螺旋)',  name: 'S3 unified_lru (死亡螺旋)',    req: 22, ttftAvg: 34.41, ttftP50: 25.44, ttftP90: 65.69,  itlP50: 1334.0, itlAvg: 2409.5, outTput: 4.25,  effTput: 3636,  hitOff: 14.37, fullHit: 58.41, effHit: 6.83,  gapTok: 2729572, forkTok: 1503,  tombTok: 2728069, regretFull: 6935412, intTombFull: 3886, zmbAvg: 53.02, zmbMax: 94.03, zmbMaxFull: 98.42, fullPk: 3681, swaPk: 43 },
+      { id: 'S3', sub: 'unified_lru (正反馈恶化)',  name: 'S3 unified_lru (正反馈恶化)',    req: 22, ttftAvg: 34.41, ttftP50: 25.44, ttftP90: 65.69,  itlP50: 1334.0, itlAvg: 2409.5, outTput: 4.25,  effTput: 3636,  hitOff: 14.37, fullHit: 58.41, effHit: 6.83,  gapTok: 2729572, forkTok: 1503,  tombTok: 2728069, regretFull: 6935412, intTombFull: 3886, zmbAvg: 53.02, zmbMax: 94.03, zmbMaxFull: 98.42, fullPk: 3681, swaPk: 43 },
       { id: 'S4', sub: 'unified_joint_lru',       name: 'S4 unified_joint_lru (SOTA)',  req: 61, ttftAvg: 13.38, ttftP50: 1.43,  ttftP90: 25.48,  itlP50: 34.5,   itlAvg: 933.8,  outTput: 31.69, effTput: 11525, hitOff: 79.33, fullHit: 62.03, effHit: 61.41, gapTok: 67086,   forkTok: 61582, tombTok: 5504,    regretFull: 5509,    intTombFull: 2980, zmbAvg: 1.83,  zmbMax: 9.61,  zmbMaxFull: 12.83, fullPk: 3241, swaPk: 213 }
     ];
 
@@ -3476,14 +3476,14 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
       const card = document.getElementById('dataDashboardCard');
       if (activeDataTab === 'gemma') {
         const metrics = [
-          { id: 'zombie', label: '僵尸 Full KV 峰值 & 均值 (%)' },
+          { id: 'zombie', label: '失效 Full KV 峰值 & 均值 (%)' },
           { id: 'tput',   label: '输出吞吐 & TTFT P50/P90' },
-          { id: 'hit',    label: 'Full 命中 vs 有效命中 (死亡螺旋断层)' }
+          { id: 'hit',    label: 'Full 命中 vs 有效命中 (恶性循环断层)' }
         ];
         let chartCfg;
         if (activeGemmaMetric === 'zombie') {
           chartCfg = {
-            title: 'Gemma-4-26B-A4B · 僵尸 Full KV 占比（600s 均值 / 全周期峰值 %）',
+            title: 'Gemma-4-26B-A4B · 失效滞留 Full KV 占比（600s 均值 / 全周期峰值 %）',
             maxVal: 105,
             fmtTick: v => v.toFixed(0) + '%',
             fmtVal: v => v.toFixed(1) + '%',
@@ -3556,7 +3556,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             <table>
               <thead>
                 <tr>
-                  <th>配置</th><th>Req</th><th>TTFT Avg/P50/P90 (s)</th><th>ITL P50/Avg (ms)</th><th>输出吞吐</th><th>官方命中率</th><th>Full→Eff%</th><th>峰值僵尸% (全周期)</th><th>内部墓碑 (全周期)</th><th>Ghost Regret (全周期)</th>
+                  <th>配置</th><th>Req</th><th>TTFT Avg/P50/P90 (s)</th><th>ITL P50/Avg (ms)</th><th>输出吞吐</th><th>官方命中率</th><th>Full→Eff%</th><th>峰值失效% (全周期)</th><th>内部墓碑 (全周期)</th><th>Ghost Regret (全周期)</th>
                 </tr>
               </thead>
               <tbody>
@@ -3584,13 +3584,13 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
           TTFT Avg/P50/P90: ${r.ttftAvg}s / ${r.ttftP50}s / ${r.ttftP90}s<br/>
           输出吞吐: ${r.outTput} tok/s · 官方命中: ${r.hitOff}%<br/>
           Full→Eff: ${r.fullHit}% → ${r.effHit}% (Gap ${(r.gapTok/1000).toFixed(0)}K)<br/>
-          僵尸峰值(全周期): ${r.zmbMaxFull}% · 墓碑: ${r.intTombFull} 次
+          失效峰值(全周期): ${r.zmbMaxFull}% · 墓碑: ${r.intTombFull} 次
         `);
       } else if (activeDataTab === 'qwen') {
         const metrics = [
           { id: 'gap',    label: 'Hit Gap 根因拆解 (Fork vs Tombstone)' },
           { id: 'ttft',   label: 'TTFT Avg & P90 (s)' },
-          { id: 'zombie', label: '峰值僵尸 Full KV 占比 (%)' },
+          { id: 'zombie', label: '峰值失效 Full KV 占比 (%)' },
           { id: 'mamba',  label: 'Mamba 峰值槽位 & 内部墓碑数' }
         ];
         let chartCfg;
@@ -3619,7 +3619,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
           };
         } else if (activeQwenMetric === 'zombie') {
           chartCfg = {
-            title: 'Qwen3.8-27B · 僵尸 Full KV 占比（600s 均值 vs 峰值 %）',
+            title: 'Qwen3.8-27B · 失效滞留 Full KV 占比（600s 均值 vs 峰值 %）',
             maxVal: 48,
             fmtTick: v => v.toFixed(0) + '%',
             fmtVal: v => v.toFixed(1) + '%',
@@ -3653,7 +3653,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             <table>
               <thead>
                 <tr>
-                  <th>配置</th><th>Req</th><th>TTFT Avg / P90 (s)</th><th>Eff Tput</th><th>官方命中</th><th>Hit Gap</th><th>Fork 穿透</th><th>墓碑失配</th><th>内部墓碑</th><th>峰值僵尸%</th><th>Mamba 峰值槽</th>
+                  <th>配置</th><th>Req</th><th>TTFT Avg / P90 (s)</th><th>Eff Tput</th><th>官方命中</th><th>Hit Gap</th><th>Fork 穿透</th><th>墓碑失配</th><th>内部墓碑</th><th>峰值失效%</th><th>Mamba 峰值槽</th>
                 </tr>
               </thead>
               <tbody>
@@ -3682,7 +3682,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
           Req: ${r.req} · TTFT Avg/P90: ${r.ttftAvg}s / ${r.ttftP90}s<br/>
           官方命中: ${r.hitOff}% · Eff Tput: ${r.effTput} tok/s<br/>
           Fork 穿透: ${(r.forkTok/1000).toFixed(1)}K · 墓碑失配: ${(r.tombTok/1000).toFixed(1)}K<br/>
-          内部墓碑: ${r.intTomb} · 峰值僵尸: ${r.zmbMax}% · Mamba 峰值: ${r.mambaPk} 槽
+          内部墓碑: ${r.intTomb} · 峰值失效: ${r.zmbMax}% · Mamba 峰值: ${r.mambaPk} 槽
         `);
       } else {
         card.innerHTML = `
@@ -3697,7 +3697,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <th>方案</th>
                   <th style="text-align:center;">动态共享物理池</th>
                   <th style="text-align:center;">跨池统一比价 (ΔC/ΔB)</th>
-                  <th style="text-align:center;">零僵尸联动收割</th>
+                  <th style="text-align:center;">零失效联动收割</th>
                   <th style="text-align:center;">拓扑扇出感知</th>
                   <th style="text-align:center;">Linear / GDN 支持</th>
                   <th style="text-align:center;">SWA 支持</th>
@@ -3723,7 +3723,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <td style="text-align:center;" class="matrix-cell-no">✗</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 固定 512 步</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 偏尾端复用</td>
-                  <td style="text-align:left;">零 Kernel 改动将碎片降至 0.04%（均提速 1.80×）；但无 ΔB 比价与级联清僵尸，Mamba 固定步长且缺中段分叉感知</td>
+                  <td style="text-align:left;">零 Kernel 改动将碎片降至 0.04%（均提速 1.80×）；但无 ΔB 比价与级联清失效 KV，Mamba 固定步长且缺中段分叉感知</td>
                 </tr>
                 <tr>
                   <td>vLLM v1 (BlockPool + Global LRU)</td>
@@ -3741,9 +3741,9 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <td style="text-align:center;" class="matrix-cell-no">✗ short 优先</td>
                   <td style="text-align:center;" class="matrix-cell-no">✗</td>
                   <td style="text-align:center;" class="matrix-cell-no">✗</td>
-                  <td style="text-align:center;" class="matrix-cell-part">△ 42.7%僵尸</td>
-                  <td style="text-align:center;" class="matrix-cell-no">✗ 死亡螺旋</td>
-                  <td style="text-align:left;">Gemma-4 S3 98.4% 僵尸 KV、吞吐暴跌 12×；Qwen3.8 G3-L3 42.7% 僵尸</td>
+                  <td style="text-align:center;" class="matrix-cell-part">△ 42.7%失效</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 正反馈恶化</td>
+                  <td style="text-align:left;">Gemma-4 S3 98.4% 失效 KV、吞吐暴跌 12×；Qwen3.8 G3-L3 42.7% 失效 KV</td>
                 </tr>
                 <tr>
                   <td>SGLang + FlashStates (state_cost)</td>
@@ -3759,11 +3759,11 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <td>SGLang + Joint LRU</td>
                   <td style="text-align:center;" class="matrix-cell-yes">✓ ChainAlloc</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 仅时间戳</td>
-                  <td style="text-align:center;" class="matrix-cell-no">✗ 留僵尸</td>
+                  <td style="text-align:center;" class="matrix-cell-no">✗ 留失效 KV</td>
                   <td style="text-align:center;" class="matrix-cell-no">✗</td>
                   <td style="text-align:center;" class="matrix-cell-no">✗ 显式禁用</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 仅单窗口</td>
-                  <td style="text-align:left;">止住 S3 螺旋，但无视 10:1 体积比与 fanout=20，2980 次墓碑且高水位卡顿</td>
+                  <td style="text-align:left;">止住 S3 恶化循环，但无视 10:1 体积比与 fanout=20，2980 次墓碑且高水位卡顿</td>
                 </tr>
                 <tr>
                   <td>DeepSeek V4.1 (Bounded Replay)</td>
@@ -3836,7 +3836,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
         auxName: '无异构辅助层 (0%)',
         fullName: 'Full Attention (100%)',
         auxColor: 'var(--full)',
-        note: '<b>传统纯 Transformer（如 Qwen3 / Llama-3）：</b>所有层均质，只需管理单一 Full KV 池，前缀 0..L 只要在显存中即可任意位置无损切片复用——<b>不存在跨 Cache 可达性耦合或僵尸 KV 问题</b>。'
+        note: '<b>传统纯 Transformer（如 Qwen3 / Llama-3）：</b>所有层均质，只需管理单一 Full KV 池，前缀 0..L 只要在显存中即可任意位置无损切片复用——<b>不存在跨 Cache 可达性耦合或失效滞留 KV 问题</b>。'
       }
     ];
 
@@ -3919,7 +3919,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
         ? `
           <rect x="18" y="216" width="434" height="50" rx="8" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
           <text x="235" y="238" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--full)">单一均质 Full KV Cache Pool（所有 32 层同构）</text>
-          <text x="235" y="256" text-anchor="middle" font-size="11" fill="var(--text-secondary)">任意前缀 0..L 独立自洽，无异构池协调与僵尸 KV 问题</text>
+          <text x="235" y="256" text-anchor="middle" font-size="11" fill="var(--text-secondary)">任意前缀 0..L 独立自洽，无异构池协调与失效滞留 KV 问题</text>
         `
         : `
           <rect x="18" y="216" width="206" height="54" rx="8" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
@@ -3998,13 +3998,13 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
         ? [
             { id: 'tail',      label: '末尾续写 128K' },
             { id: 'fork96',    label: '中段分叉 96K（清零）' },
-            { id: 'lin_evict', label: '尾槽被删（僵尸 KV）' }
+            { id: 'lin_evict', label: '尾槽被删（失效 KV）' }
           ]
         : (bgActiveModel === 'gemma4'
           ? [
               { id: 'tail',      label: '末尾续写 128K' },
               { id: 'fork96',    label: '中段分叉 96K（缺窗）' },
-              { id: 'swa_evict', label: '尾窗被淘汰（僵尸 KV）' }
+              { id: 'swa_evict', label: '尾窗被淘汰（失效 KV）' }
             ]
           : [
               { id: 'tail',   label: '末尾续写 128K' },
@@ -4136,7 +4136,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             return `
               <rect x="${cx - 16}" y="128" width="32" height="32" rx="6" fill="var(--tomb-soft)" stroke="var(--zombie)" stroke-width="1.8" stroke-dasharray="4 2"/>
               <text x="${cx}" y="148" text-anchor="middle" font-size="10" font-weight="800" fill="var(--zombie)">🪦删</text>
-              <text x="${cx - 4}" y="176" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--zombie)">尾槽被淘汰 → Full 变僵尸!</text>
+              <text x="${cx - 4}" y="176" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--zombie)">尾槽被淘汰 → Full 失效滞留!</text>
             `;
           }
           const isHit = p === linEff && linEff > 0;
@@ -4153,7 +4153,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
 
         const linGapSvg = linEff < L
           ? `<rect x="${px(linEff)}" y="133" width="${Math.max(0, xL - px(linEff))}" height="22" rx="3" fill="url(#bgZombieHatch)" stroke="var(--zombie)" stroke-width="1.2"/>
-             <text x="${(px(linEff) + xL)/2}" y="148" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--zombie)">${wastedLin >= 24 ? (bgState.linTailAlive ? '无≤L检查点 → 必须重算 ' + wastedLin + 'K' : '尾槽缺失 → 整段 ' + wastedLin + 'K 沦为僵尸 KV') : '重算'}</text>`
+             <text x="${(px(linEff) + xL)/2}" y="148" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--zombie)">${wastedLin >= 24 ? (bgState.linTailAlive ? '无≤L检查点 → 必须重算 ' + wastedLin + 'K' : '尾槽缺失 → 整段 ' + wastedLin + 'K 沦为失效 KV') : '重算'}</text>`
           : '';
 
         auxTrackSvg = `
@@ -4177,7 +4177,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             <div class="val num" style="color:${wastedLin > 0 ? 'var(--zombie)' : 'var(--good)'};">${linEff}K ${wastedLin === 0 ? '✓' : ''}</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
-            <div class="lbl">${!bgState.linTailAlive && L === 128 ? '僵尸 Full KV' : '被迫重算 / 浪费 Full KV'}</div>
+            <div class="lbl">${!bgState.linTailAlive && L === 128 ? '失效滞留 Full KV' : '被迫重算 / 浪费 Full KV'}</div>
             <div class="val num" style="color:${wastedLin > 0 ? 'var(--zombie)' : 'var(--good)'};">${wastedLin}K tok</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
@@ -4205,7 +4205,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
           : '';
         const swaGapSvg = swaEff < L
           ? `<rect x="${px(swaEff)}" y="133" width="${Math.max(0, xL - px(swaEff))}" height="22" rx="3" fill="url(#bgZombieHatch)" stroke="var(--zombie)" stroke-width="1.2"/>
-             <text x="${(px(swaEff) + xL)/2}" y="148" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--zombie)">${wastedSwa >= 24 ? (!bgState.swaTailAlive && L === 128 ? '尾窗被淘汰 → 整段 ' + wastedSwa + 'K 变僵尸 KV' : '缺连续W窗 → 不可复用 (' + wastedSwa + 'K)') : '缺窗'}</text>`
+             <text x="${(px(swaEff) + xL)/2}" y="148" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--zombie)">${wastedSwa >= 24 ? (!bgState.swaTailAlive && L === 128 ? '尾窗被淘汰 → 整段 ' + wastedSwa + 'K 变为失效 KV' : '缺连续W窗 → 不可复用 (' + wastedSwa + 'K)') : '缺窗'}</text>`
           : '';
 
         auxTrackSvg = `
@@ -4231,7 +4231,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             <div class="val num" style="color:${wastedSwa > 0 ? 'var(--zombie)' : 'var(--good)'};">${swaEff}K ${wastedSwa === 0 ? '✓' : ''}</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
-            <div class="lbl">${!bgState.swaTailAlive && L === 128 ? '僵尸 Full KV' : '缺窗浪费 Full KV'}</div>
+            <div class="lbl">${!bgState.swaTailAlive && L === 128 ? '失效滞留 Full KV' : '缺窗浪费 Full KV'}</div>
             <div class="val num" style="color:${wastedSwa > 0 ? 'var(--zombie)' : 'var(--good)'};">${wastedSwa}K tok</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
@@ -4245,7 +4245,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
         auxTrackSvg = `
           <rect x="${x0}" y="102" width="${span}" height="64" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.4"/>
           <text x="${x0 + 14}" y="126" font-size="12" font-weight="800" fill="var(--good)">✓ 无异构辅助层约束（既没有 SWA 滑窗，也没有 Linear 状态）</text>
-          <text x="${x0 + 14}" y="148" font-size="11" fill="var(--text)">拖动上方滑块 L 到任意位置（8K–128K），0..${L}K 永远 100% 直接切片命中，零僵尸 KV！</text>
+          <text x="${x0 + 14}" y="148" font-size="11" fill="var(--text)">拖动上方滑块 L 到任意位置（8K–128K），0..${L}K 永远 100% 直接切片命中，零失效滞留 KV！</text>
         `;
         verdictHtml = `
           <div class="mini-m" style="background:var(--surface);">
@@ -4257,7 +4257,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
             <div class="val" style="font-size:14px;color:var(--good);">无 (单一均质池)</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
-            <div class="lbl">僵尸 / 浪费 Full KV</div>
+            <div class="lbl">失效 / 浪费 Full KV</div>
             <div class="val num" style="color:var(--good);">0K ✓</div>
           </div>
           <div class="mini-m" style="background:var(--surface);">
