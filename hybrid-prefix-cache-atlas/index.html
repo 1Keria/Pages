@@ -114,6 +114,9 @@
       font-weight: 700;
       font-size: 15px;
       letter-spacing: -0.01em;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
     }
     .brand-dot {
       width: 26px;
@@ -142,11 +145,17 @@
       font-size: 13px;
       font-weight: 500;
       white-space: nowrap;
-      transition: background 0.15s, color 0.15s;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
     }
     .nav-links a:hover {
       background: var(--bg-subtle);
       color: var(--text);
+    }
+    .nav-links a.active {
+      background: var(--full-soft);
+      color: var(--full);
+      font-weight: 700;
+      box-shadow: inset 0 0 0 1px var(--full-border);
     }
     .theme-btn {
       border: 1px solid var(--border);
@@ -330,6 +339,228 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+
+    /* Multi-Page View Router & Pager */
+    .page-view {
+      display: none;
+      margin-bottom: 18px;
+      animation: pageFadeIn 0.16s ease-out;
+    }
+    .page-view.active-page {
+      display: block;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .page-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .pager-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+    }
+    .pager-btn:hover {
+      border-color: var(--full);
+      background: var(--full-soft);
+      color: var(--full);
+      transform: translateY(-1px);
+    }
+    .pager-btn.next {
+      background: var(--full);
+      border-color: var(--full);
+      color: #fff;
+    }
+    .pager-btn.next:hover {
+      background: color-mix(in srgb, var(--full) 88%, #000);
+      color: #fff;
+    }
+    .pager-btn.disabled {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .pager-indicator {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Background Hero Quick Links & Expanded Phenomena Cards */
+    .hero-quick-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .hero-quick-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .hero-quick-btn:hover {
+      border-color: var(--full);
+      background: var(--full-soft);
+      color: var(--full);
+    }
+    .bg-subhead {
+      margin: 34px 0 18px;
+      padding-top: 26px;
+      border-top: 1px solid var(--border);
+      scroll-margin-top: 72px;
+    }
+    .bg-subhead h3 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      letter-spacing: -0.015em;
+    }
+    .bg-subhead p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 860px;
+    }
+    .phenom-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .phenom-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      position: relative;
+    }
+    .phenom-card::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 5px;
+      background: var(--accent-bar, var(--full));
+    }
+    .phenom-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px 12px 24px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .phenom-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .phenom-num {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: color-mix(in srgb, var(--accent-bar, var(--full)) 14%, transparent);
+      color: var(--accent-bar, var(--full));
+      border: 1px solid color-mix(in srgb, var(--accent-bar, var(--full)) 35%, transparent);
+    }
+    .phenom-head h4 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .phenom-stat {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent-bar, var(--full));
+    }
+    .phenom-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 20px;
+      padding: 18px 20px 18px 24px;
+      align-items: center;
+    }
+    @media (max-width: 920px) {
+      .phenom-body { grid-template-columns: 1fr; }
+    }
+    .phenom-svg-wrap {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .phenom-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .phenom-content {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .phenom-point {
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent-bar, var(--full));
+      border-radius: 0 8px 8px 0;
+      padding: 9px 12px;
+      font-size: 13px;
+      line-height: 1.58;
+      color: var(--text-secondary);
+    }
+    .phenom-point b, .phenom-point strong {
+      color: var(--text);
+    }
+    .phenom-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      margin-top: 2px;
+      padding: 7px 14px;
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--accent-bar, var(--full)) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent-bar, var(--full)) 38%, transparent);
+      color: var(--accent-bar, var(--full));
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: background 0.15s, transform 0.12s;
+    }
+    .phenom-cta:hover {
+      background: color-mix(in srgb, var(--accent-bar, var(--full)) 20%, transparent);
+      transform: translateX(2px);
     }
 
     /* Section Headings */
@@ -1011,17 +1242,17 @@
   <!-- Sticky Navigation -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <a class="brand" href="#sec-bg">
         <span class="brand-dot">HA</span>
         <span>Hybrid Prefix Cache Atlas</span>
-      </div>
-      <nav class="nav-links" aria-label="章节导航">
-        <a href="#sec-bg">0. 背景与异构缓存</a>
-        <a href="#sec-schemes">1. 现有方案全景</a>
-        <a href="#sec-simulator">2. 交互机制实验室</a>
-        <a href="#sec-memory">3. 显存不对称拆解</a>
-        <a href="#sec-insights">4. 四大核心 Insight</a>
-        <a href="#sec-data">5. 12 组 H800 实测</a>
+      </a>
+      <nav class="nav-links" id="topNavLinks" aria-label="子页面导航">
+        <a href="#sec-bg" data-page-link="sec-bg" class="active">0. 背景与核心现象</a>
+        <a href="#sec-schemes" data-page-link="sec-schemes">1. 现有方案全景</a>
+        <a href="#sec-simulator" data-page-link="sec-simulator">2. 交互机制实验室</a>
+        <a href="#sec-memory" data-page-link="sec-memory">3. 显存不对称拆解</a>
+        <a href="#sec-insights" data-page-link="sec-insights">4. 四大核心 Insight</a>
+        <a href="#sec-data" data-page-link="sec-data">5. H800 实测与矩阵</a>
       </nav>
       <button class="theme-btn" id="themeToggle" type="button" title="切换明暗主题">
         <span id="themeIcon">🌙</span><span id="themeLabel">深色模式</span>
@@ -1030,189 +1261,348 @@
   </header>
 
   <main class="container">
-    <!-- Hero -->
-    <section class="hero" style="margin-bottom:36px;">
-      <div class="badge-row">
-        <span class="pill full">混合注意力前缀缓存图解</span>
-        <span class="pill tomb">对照：Jenga · vLLM v1 · SGLang</span>
-        <span class="pill swa">实测模型：Qwen3.8-27B &amp; Gemma-4-26B</span>
-        <span class="pill">8× H800 长上下文 Agent 实测</span>
-      </div>
-      <h1>Hybrid Prefix Cache Atlas：异构注意力前缀缓存图解与实证</h1>
-      <p class="hero-sub">
-        传统大模型只有一种「全局注意力（Full Attention）」，前缀缓存只要把前面算过的 KV 存下来就能直接复用；但新一代<strong>混合注意力模型</strong>把<strong>全局注意力</strong>与<strong>滑窗（SWA）或线性状态（Linear / Mamba）</strong>混排在同一模型里——<strong>前缀想成功复用，所有类型的缓存必须同时对齐存在，缺一不可</strong>。下面 4 张卡片先用大白话带你抓住最核心的现象，再通过交互图解与 8×H800 实测数据逐层拆解。
-      </p>
-
-      <div class="kpi-grid">
-        <a class="kpi-card" href="#sec-simulator" style="--accent-bar: var(--zombie);">
-          <div class="kpi-head">
-            <span class="kpi-kicker">核心现象 01 · 什么是「僵尸 KV」？</span>
-            <span class="kpi-val num" style="color:var(--zombie);">98.4%<small>显存沦为僵尸峰值</small></span>
-          </div>
-          <div class="kpi-label">另一半缓存被删后，孤立留下的 Full KV 占着显存却永远用不了</div>
-          <div class="kpi-viz">
-            <span class="viz-chip full">Full KV 还在显存 ✓</span>
-            <span class="viz-op">+</span>
-            <span class="viz-chip tomb">配套 SWA / 线性状态被删 ✗</span>
-            <span class="viz-op">=</span>
-            <span class="viz-chip zombie">僵尸 KV（用不了还占空间）</span>
-          </div>
-          <p class="kpi-desc">混合模型命中前缀必须<strong>同时拥有</strong> Full KV 和配套状态。当系统只淘汰了配套状态、却没顺手清理对应的 Full KV，剩下的 Full KV 就成了无法命中的<strong>「僵尸 KV」</strong>。Gemma-4 实测中它滚雪球至占满 <b>98.4%</b> 显存（365 万 tokens），把有效缓存挤空、输出速度暴跌 <b>12×</b>。</p>
-          <span class="kpi-foot">去第 2 节单步演练「僵尸 KV 如何滚雪球」 →</span>
-        </a>
-
-        <a class="kpi-card" href="#sec-memory" style="--accent-bar: var(--swa);">
-          <div class="kpi-head">
-            <span class="kpi-kicker">核心现象 02 · 悬殊的显存体积差</span>
-            <span class="kpi-val num" style="color:var(--swa);">10× / 2,349×<small>单份空间开销比</small></span>
-          </div>
-          <div class="kpi-label">不同注意力层“胃口”天差地别，淘汰不能只按时间一视同仁</div>
-          <div class="kpi-viz">
-            <span class="viz-chip full">1 Full tok (10 KiB)</span>
-            <span class="viz-op">vs</span>
-            <span class="viz-chip swa">1 SWA tok (100 KiB · 10×)</span>
-            <span class="viz-chip linear">1 线性快照 = 2,349 Full tok</span>
-          </div>
-          <p class="kpi-desc">在 Gemma-4 中，滑窗层数量远多于全局层，存 1 个 SWA token 的显存是 Full token 的 <b>10 倍</b>；在 Qwen3.8 中，仅存 1 个线性状态快照就要吃掉 <b>2,349 个</b> Full token 的显存（73.4 MiB/卡）。如果淘汰策略不算显存体积账，极易触发一边狂删、一边死占显存的失衡。</p>
-          <span class="kpi-foot">去第 3 节拖动滑块算异构显存账 →</span>
-        </a>
-
-        <a class="kpi-card" href="#sec-bg" style="--accent-bar: var(--linear);">
-          <div class="kpi-head">
-            <span class="kpi-kicker">核心现象 03 · 线性状态不能回退</span>
-            <span class="kpi-val num" style="color:var(--linear);">20.3 万<small>单次分叉白算 tokens</small></span>
-          </div>
-          <div class="kpi-label">缺一个检查点就得退回起点重算，处处存快照又会撑爆显存</div>
-          <div class="kpi-viz">
-            <span class="viz-chip full">0…96K Full KV 全在 ✓</span>
-            <span class="viz-op">但</span>
-            <span class="viz-chip tomb">96K 处无线性快照 ✗</span>
-            <span class="viz-op">→</span>
-            <span class="viz-chip zombie">整段作废退回重算</span>
-          </div>
-          <p class="kpi-desc">Full KV 可以从任意位置截断复用，但线性/Mamba 层状态是单向递推的、<strong>无法倒退</strong>。多轮对话或 Agent 在中间分叉时，若分叉处没有保留状态快照，哪怕前面几十万个 Full KV 全在显存里也只能作废重算（浪费 <b>10.7%–14.7%</b> 计算量）；而处处存快照又会多吃近 29% 显存、反向诱发 <b>42.7%</b> 僵尸 KV。</p>
-          <span class="kpi-foot">去第 0 节拖动滑块看三种缓存形态 →</span>
-        </a>
-
-        <a class="kpi-card" href="#sec-schemes" style="--accent-bar: var(--full);">
-          <div class="kpi-head">
-            <span class="kpi-kicker">核心现象 04 · 现有引擎的共同盲区</span>
-            <span class="kpi-val num" style="color:var(--full);">7 种方案<small>论文与源码核验</small></span>
-          </div>
-          <div class="kpi-label">物理显存已经能动态共享，但跨缓存「协同淘汰」仍是空白</div>
-          <div class="kpi-viz">
-            <span class="viz-chip good">物理层：✓ 显存池已打通</span>
-            <span class="viz-op">vs</span>
-            <span class="viz-chip zombie">淘汰层：✗ 各删各的、不联动</span>
-            <span class="viz-chip tomb">缺体积比价 &amp; 共享保护</span>
-          </div>
-          <p class="kpi-desc">早期静态切分显存池会锁死 85%–90% 闲置空间；如今 Jenga、vLLM v1、SGLang 都已实现物理显存共享。但在逻辑淘汰层，它们仍各自为政——删了一边不联动回收失去意义的另一边、不按显存代价跨池比价、也不保护多条请求共享的公共前缀，导致真实长上下文下性能反复剧烈抖动。</p>
-          <span class="kpi-foot">去第 1 节横向拆解 7 种现有方案 →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- SECTION 0: Background Visual Primer (Hybrid Layers + 3 Attention Caches) -->
-    <section id="sec-bg">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">Section 00 · Background &amp; Cache Anatomy</div>
-          <h2>背景图解：什么是混合注意力？三种注意力的缓存到底长什么样？</h2>
-          <p class="sec-desc">在进入现有推理引擎的淘汰方案前，先用两张交互示意图直观理解 <strong>Hybrid 模型的异构层堆叠</strong> 以及 <strong>Full / SWA / Linear 三种注意力缓存的形态与复用前提</strong>——这也是后续所有跨池错位与僵尸 KV 现象的物理起点。</p>
+    <!-- PAGE 0: Background Primer + Expanded 4 Core Phenomena -->
+    <section id="sec-bg" class="page-view active-page">
+      <div class="hero" style="padding-top:10px;margin-bottom:28px;">
+        <div class="badge-row">
+          <span class="pill full">混合注意力前缀缓存图解</span>
+          <span class="pill tomb">对照：Jenga · vLLM v1 · SGLang</span>
+          <span class="pill swa">实测模型：Qwen3.8-27B &amp; Gemma-4-26B</span>
+          <span class="pill">8× H800 长上下文 Agent 实测</span>
+        </div>
+        <h1>Hybrid Prefix Cache Atlas：异构注意力前缀缓存图解与实证</h1>
+        <p class="hero-sub" style="margin-bottom:0;">
+          传统大模型只有一种「全局注意力（Full Attention）」，前缀缓存只要把算过的 KV 存下来就能直接复用；但新一代<strong>混合注意力模型</strong>把<strong>全局注意力</strong>与<strong>滑窗（SWA）或线性状态（Linear / Mamba）</strong>混排在同一模型里——<strong>前缀想成功复用，所有类型的缓存必须同时对齐存在，缺一不可</strong>。本页先从零讲清背景知识与四大核心现象，点击顶部导航栏可随时切换到各独立专题页深入交互体验。
+        </p>
+        <div class="hero-quick-links">
+          <a class="hero-quick-btn" href="#bg-anatomy-part">① 混合注意力与三种缓存长什么样 ↓</a>
+          <a class="hero-quick-btn" href="#bg-phenomena-part">② 由此引发的四大核心现象（含什么是僵尸 KV） ↓</a>
+          <a class="hero-quick-btn" href="#sec-schemes">直接看 7 种现有方案对比 →</a>
         </div>
       </div>
 
-      <div class="bg-grid">
-        <!-- Left: Hybrid Model Layer Stack -->
-        <div class="card card-pad" style="display:flex;flex-direction:column;justify-content:space-between;">
+      <!-- Part 1: Attention Layer Stack & Cache Anatomy -->
+      <div id="bg-anatomy-part" style="scroll-margin-top:72px;">
+        <div class="sec-head">
           <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <strong style="font-size:14.5px;">图 A · 现代大模型的异构层堆叠结构</strong>
-              <span id="bgArchBadge" class="pill linear">3:1 交替</span>
-            </div>
-            <div class="tab-strip" id="bgModelTabs" style="margin-bottom:12px;"></div>
-            <div id="bgLayerStackSvg"></div>
+            <div class="sec-kicker">Background Part 1 · Hybrid Architecture &amp; Cache Anatomy</div>
+            <h2>什么是混合注意力？三种注意力的缓存到底长什么样？</h2>
+            <p class="sec-desc">先用两张交互示意图直观理解 <strong>Hybrid 模型的异构层堆叠</strong> 以及 <strong>Full / SWA / Linear 三种注意力缓存的形态与复用前提</strong>——这也是后续所有跨池错位与僵尸 KV 现象的物理起点。</p>
           </div>
-          <div class="info-box" id="bgModelNote" style="margin-top:12px;"></div>
         </div>
 
-        <!-- Right: Interactive 3-Track Cache Anatomy & Reuse Probe -->
-        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
-          <div class="bg-probe-bar">
-            <div style="min-width:210px;flex:1;">
-              <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
-                <span><b>图 B · 三种注意力缓存形态与复用边界</b>（已缓存 128K 序列）</span>
-                <span class="mono" style="color:var(--full);font-weight:700;">下轮分叉/续写 L = <span id="bgLVal">96K</span></span>
+        <div class="bg-grid">
+          <!-- Left: Hybrid Model Layer Stack -->
+          <div class="card card-pad" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <strong style="font-size:14.5px;">图 A · 现代大模型的异构层堆叠结构</strong>
+                <span id="bgArchBadge" class="pill linear">3:1 交替</span>
               </div>
-              <input type="range" id="bgLSlider" min="8" max="128" step="8" value="96" />
+              <div class="tab-strip" id="bgModelTabs" style="margin-bottom:12px;"></div>
+              <div id="bgLayerStackSvg"></div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;" id="bgPresetBtns">
-              <button class="toggle-chip" data-bgpreset="tail" type="button">末尾续写 128K</button>
-              <button class="toggle-chip active" data-bgpreset="fork96" type="button">Prompt-End 分叉 96K</button>
-              <button class="toggle-chip" data-bgpreset="swa_evict" type="button">SWA 尾窗被淘汰</button>
-            </div>
+            <div class="info-box" id="bgModelNote" style="margin-top:12px;"></div>
           </div>
 
-          <div style="padding:12px 16px 6px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span style="color:var(--text-muted);font-weight:600;">Linear 检查点密度：</span>
-                <button class="toggle-chip active" data-linmode="l2" type="button">稀疏 (L2: 仅128K)</button>
-                <button class="toggle-chip" data-linmode="mid" type="button">关键点 (32K/96K/128K)</button>
-                <button class="toggle-chip" data-linmode="l3" type="button">密集 (L3: 每16K)</button>
+          <!-- Right: Interactive 3-Track Cache Anatomy & Reuse Probe -->
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div class="bg-probe-bar">
+              <div style="min-width:210px;flex:1;">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+                  <span><b>图 B · 三种注意力缓存形态与复用边界</b>（已缓存 128K 序列）</span>
+                  <span class="mono" style="color:var(--full);font-weight:700;">下轮分叉/续写 L = <span id="bgLVal">96K</span></span>
+                </div>
+                <input type="range" id="bgLSlider" min="8" max="128" step="8" value="96" />
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span style="color:var(--text-muted);font-weight:600;">SWA 窗口状态：</span>
-                <button class="toggle-chip active" id="bgSwaTailBtn" type="button">128K 尾窗完好</button>
-                <button class="toggle-chip" id="bgSwaMidBtn" type="button">+96K 分支窗</button>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;" id="bgPresetBtns">
+                <button class="toggle-chip" data-bgpreset="tail" type="button">末尾续写 128K</button>
+                <button class="toggle-chip active" data-bgpreset="fork96" type="button">Prompt-End 分叉 96K</button>
+                <button class="toggle-chip" data-bgpreset="swa_evict" type="button">SWA 尾窗被淘汰</button>
               </div>
             </div>
-            <div id="bgCacheAnatomySvg"></div>
+
+            <div style="padding:12px 16px 6px;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="color:var(--text-muted);font-weight:600;">Linear 检查点密度：</span>
+                  <button class="toggle-chip active" data-linmode="l2" type="button">稀疏 (L2: 仅128K)</button>
+                  <button class="toggle-chip" data-linmode="mid" type="button">关键点 (32K/96K/128K)</button>
+                  <button class="toggle-chip" data-linmode="l3" type="button">密集 (L3: 每16K)</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="color:var(--text-muted);font-weight:600;">SWA 窗口状态：</span>
+                  <button class="toggle-chip active" id="bgSwaTailBtn" type="button">128K 尾窗完好</button>
+                  <button class="toggle-chip" id="bgSwaMidBtn" type="button">+96K 分支窗</button>
+                </div>
+              </div>
+              <div id="bgCacheAnatomySvg"></div>
+            </div>
+
+            <div class="bg-verdict-strip" id="bgVerdictStrip"></div>
+          </div>
+        </div>
+
+        <!-- 3-Column Cheat Sheet -->
+        <div class="bg-anatomy-grid">
+          <div class="attn-card" style="--attn-color: var(--full);">
+            <h4><span style="color:var(--full);">① Full Attention（全局注意力）</span><span class="pill full" style="font-size:11px;padding:2px 8px;">O(N) 线性增长</span></h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">逐 token 保存每一层的 Key / Value 向量，历史上下文越长占显存越多，但具有完美的<strong>任意前缀可切片性</strong>。</p>
+            <ul class="attn-kv-list">
+              <li><span>缓存对象</span><b>逐 token (K, V) 块阵列</b></li>
+              <li><span>单卡单 token 体积</span><b class="mono">10 KiB (Gemma-4) / 32 KiB (Qwen3.8)</b></li>
+              <li><span>位置 L 复用前提</span><b>0..L 的 KV 块存在即可</b></li>
+              <li><span>弱点</span><b>独立存在无意义，必须配齐 Aux</b></li>
+            </ul>
           </div>
 
-          <div class="bg-verdict-strip" id="bgVerdictStrip"></div>
+          <div class="attn-card" style="--attn-color: var(--swa);">
+            <h4><span style="color:var(--swa);">② Sliding Window（SWA 滑窗）</span><span class="pill swa" style="font-size:11px;padding:2px 8px;">O(W) 局部窗口</span></h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">只关注最近 <i>W</i> 个 token（如 <code>W=1024</code>），滑出窗口的旧 token 可释放；但层数占比高达 5:1，<strong>单 token 极其昂贵</strong>。</p>
+            <ul class="attn-kv-list">
+              <li><span>缓存对象</span><b>连续 W 长度的 (K, V) 滑窗</b></li>
+              <li><span>单卡单 token 体积</span><b class="mono" style="color:var(--swa);">100 KiB/tok（Full 的 10×！）</b></li>
+              <li><span>位置 L 复用前提</span><b>[L−W, L] 必须连续完整无缺口</b></li>
+              <li><span>弱点</span><b>尾窗一丢整链变僵尸；中段冗余极烧显存</b></li>
+            </ul>
+          </div>
+
+          <div class="attn-card" style="--attn-color: var(--linear);">
+            <h4><span style="color:var(--linear);">③ Linear / GDN / Mamba（递推状态）</span><span class="pill linear" style="font-size:11px;padding:2px 8px;">O(K) 状态快照</span></h4>
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">用递推公式 <code>S_t = f(S_{t-1}, x_t)</code> 将全部历史压成固定尺寸状态矩阵，推理本身 O(1)，但<strong>Prefix Cache 需存 K 个历史快照</strong>。</p>
+            <ul class="attn-kv-list">
+              <li><span>缓存对象</span><b>FP32 状态矩阵 + Conv Buffer 槽</b></li>
+              <li><span>单卡单槽体积</span><b class="mono" style="color:var(--linear);">73.41 MiB/槽（= 2,349 Full tok）</b></li>
+              <li><span>位置 L 复用前提</span><b>存在 ≤L 的检查点（单向不可回滚）</b></li>
+              <li><span>弱点</span><b>存太少→Fork清零；存太多→+28.7%显存税</b></li>
+            </ul>
+          </div>
         </div>
       </div>
 
-      <!-- 3-Column Cheat Sheet -->
-      <div class="bg-anatomy-grid">
-        <div class="attn-card" style="--attn-color: var(--full);">
-          <h4><span style="color:var(--full);">① Full Attention（全局注意力）</span><span class="pill full" style="font-size:11px;padding:2px 8px;">O(N) 线性增长</span></h4>
-          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">逐 token 保存每一层的 Key / Value 向量，历史上下文越长占显存越多，但具有完美的<strong>任意前缀可切片性</strong>。</p>
-          <ul class="attn-kv-list">
-            <li><span>缓存对象</span><b>逐 token (K, V) 块阵列</b></li>
-            <li><span>单卡单 token 体积</span><b class="mono">10 KiB (Gemma-4) / 32 KiB (Qwen3.8)</b></li>
-            <li><span>位置 L 复用前提</span><b>0..L 的 KV 块存在即可</b></li>
-            <li><span>弱点</span><b>独立存在无意义，必须配齐 Aux</b></li>
-          </ul>
-        </div>
+      <!-- Part 2: Expanded 4 Core Phenomena -->
+      <div id="bg-phenomena-part" class="bg-subhead">
+        <div class="sec-kicker">Background Part 2 · Four Core Phenomena Explained</div>
+        <h3>由此引发的四大核心现象（背景知识展开图解）</h3>
+        <p>理解了上面三种缓存的差异后，下面这 4 个核心现象就能一眼看透——它们直接解释了什么是「僵尸 KV」、为什么缓存会失衡，以及为什么现有推理引擎在真实长上下文 Agent 场景下频频踩坑。</p>
+      </div>
 
-        <div class="attn-card" style="--attn-color: var(--swa);">
-          <h4><span style="color:var(--swa);">② Sliding Window（SWA 滑窗）</span><span class="pill swa" style="font-size:11px;padding:2px 8px;">O(W) 局部窗口</span></h4>
-          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">只关注最近 <i>W</i> 个 token（如 <code>W=1024</code>），滑出窗口的旧 token 可释放；但层数占比高达 5:1，<strong>单 token 极其昂贵</strong>。</p>
-          <ul class="attn-kv-list">
-            <li><span>缓存对象</span><b>连续 W 长度的 (K, V) 滑窗</b></li>
-            <li><span>单卡单 token 体积</span><b class="mono" style="color:var(--swa);">100 KiB/tok（Full 的 10×！）</b></li>
-            <li><span>位置 L 复用前提</span><b>[L−W, L] 必须连续完整无缺口</b></li>
-            <li><span>弱点</span><b>尾窗一丢整链变僵尸；中段冗余极烧显存</b></li>
-          </ul>
-        </div>
+      <div class="phenom-stack">
+        <!-- Phenomenon 01: Zombie Full KV -->
+        <article class="phenom-card" style="--accent-bar: var(--zombie);">
+          <div class="phenom-head">
+            <div class="phenom-title-wrap">
+              <span class="phenom-num">现象 01</span>
+              <h4>什么是「僵尸 KV」？为什么它会像滚雪球一样把显存挤爆？</h4>
+            </div>
+            <span class="phenom-stat num">Gemma-4 峰值 98.42% · 吞吐暴跌 12×</span>
+          </div>
+          <div class="phenom-body">
+            <div class="phenom-svg-wrap">
+              <svg viewBox="0 0 460 205" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <pattern id="phZombiePat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="8" height="8" fill="#ef4444"/>
+                    <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
+                  </pattern>
+                </defs>
+                <!-- Row 1: Normal hit -->
+                <text x="10" y="17" font-size="11" font-weight="700" fill="var(--text-muted)">① 正常复用：全局 Full KV 与配套状态同时存在</text>
+                <rect x="10" y="24" width="174" height="30" rx="6" fill="var(--full)"/>
+                <text x="97" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Full KV (0..100K) ✓</text>
+                <text x="195" y="43" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text-muted)">+</text>
+                <rect x="206" y="24" width="138" height="30" rx="6" fill="var(--swa)"/>
+                <text x="275" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">配套 SWA / 线性状态 ✓</text>
+                <text x="354" y="43" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text-muted)">=</text>
+                <rect x="364" y="24" width="86" height="30" rx="6" fill="var(--good-soft)" stroke="var(--good)"/>
+                <text x="407" y="43" text-anchor="middle" font-size="11" font-weight="800" fill="var(--good)">✓ 成功命中</text>
 
-        <div class="attn-card" style="--attn-color: var(--linear);">
-          <h4><span style="color:var(--linear);">③ Linear / GDN / Mamba（递推状态）</span><span class="pill linear" style="font-size:11px;padding:2px 8px;">O(K) 状态快照</span></h4>
-          <p style="margin:0;font-size:12.5px;color:var(--text-secondary);">用递推公式 <code>S_t = f(S_{t-1}, x_t)</code> 将全部历史压成固定尺寸状态矩阵，推理本身 O(1)，但<strong>Prefix Cache 需存 K 个历史快照</strong>。</p>
-          <ul class="attn-kv-list">
-            <li><span>缓存对象</span><b>FP32 状态矩阵 + Conv Buffer 槽</b></li>
-            <li><span>单卡单槽体积</span><b class="mono" style="color:var(--linear);">73.41 MiB/槽（= 2,349 Full tok）</b></li>
-            <li><span>位置 L 复用前提</span><b>存在 ≤L 的检查点（单向不可回滚）</b></li>
-            <li><span>弱点</span><b>存太少→Fork清零；存太多→+28.7%显存税</b></li>
-          </ul>
-        </div>
+                <!-- Row 2: Zombie formed -->
+                <text x="10" y="75" font-size="11" font-weight="700" fill="var(--zombie)">② 配套状态被淘汰，但 Full KV 留在显存 → 形成「僵尸 KV」</text>
+                <rect x="10" y="82" width="174" height="32" rx="6" fill="url(#phZombiePat)" stroke="var(--zombie)" stroke-width="1.5"/>
+                <rect x="20" y="88" width="154" height="20" rx="4" fill="rgba(15,23,42,0.78)"/>
+                <text x="97" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">僵尸 Full KV（死占显存）</text>
+                <text x="195" y="102" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text-muted)">+</text>
+                <rect x="206" y="82" width="138" height="32" rx="6" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <text x="275" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tomb)">配套状态已淘汰 ✗</text>
+                <text x="354" y="102" text-anchor="middle" font-size="13" font-weight="800" fill="var(--text-muted)">=</text>
+                <rect x="364" y="82" width="86" height="32" rx="6" fill="var(--zombie-soft)" stroke="var(--zombie)"/>
+                <text x="407" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="var(--zombie)">✗ 永远用不了</text>
+
+                <!-- Row 3: Feedback loop -->
+                <rect x="10" y="130" width="440" height="65" rx="9" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
+                <text x="22" y="149" font-size="11.5" font-weight="800" fill="var(--zombie)">③ 恶性循环（死亡螺旋）：僵尸不清理 → 空间越来越小</text>
+                <rect x="22" y="158" width="90" height="26" rx="5" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="67" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">僵尸占显存</text>
+                <text x="121" y="175" text-anchor="middle" font-size="12" font-weight="800" fill="var(--zombie)">→</text>
+                <rect x="130" y="158" width="96" height="26" rx="5" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="178" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">可用空间缩水</text>
+                <text x="235" y="175" text-anchor="middle" font-size="12" font-weight="800" fill="var(--zombie)">→</text>
+                <rect x="244" y="158" width="102" height="26" rx="5" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="295" y="175" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">再删更多 SWA</text>
+                <text x="355" y="175" text-anchor="middle" font-size="12" font-weight="800" fill="var(--zombie)">→</text>
+                <rect x="364" y="158" width="76" height="26" rx="5" fill="var(--zombie)"/>
+                <text x="402" y="175" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">98.4% 僵尸</text>
+              </svg>
+            </div>
+            <div class="phenom-content">
+              <div class="phenom-point"><b>通俗定义：</b>混合模型复用一段前缀时，全局层（Full）和辅助层（SWA / 线性）必须<strong>同时集齐</strong>。如果系统因为显存不够先淘汰了辅助层状态，却没顺手把对应的 Full KV 一起回收，这批孤零零留在显存里的 Full KV 就成了<strong>「僵尸 KV」</strong>——它们<strong>永远无法被后续请求命中，却依然霸占着显存</strong>。</div>
+              <div class="phenom-point"><b>为什么会越滚越大？</b>僵尸 KV 占着显存不撒手，新请求到来时剩余空间更紧张，系统被迫继续优先删除昂贵的 SWA/线性状态，从而制造出更多僵尸 Full KV，最终把有效缓存彻底挤空。</div>
+              <div class="phenom-point"><b>8×H800 实测后果：</b>在 Gemma-4 动态共享池下，僵尸 KV 滚雪球至占满 <b>98.42%</b>（365 万 tokens），有效 SWA 被压到仅 22K，系统输出吞吐暴跌 <b>12×</b>（仅 4.25 tok/s）。</div>
+              <a class="phenom-cta" href="#sec-simulator">前往「2. 交互机制实验室」单步演练死亡螺旋 →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Phenomenon 02: Extreme Memory Asymmetry -->
+        <article class="phenom-card" style="--accent-bar: var(--swa);">
+          <div class="phenom-head">
+            <div class="phenom-title-wrap">
+              <span class="phenom-num">现象 02</span>
+              <h4>显存体积极不对称：不同注意力层的“胃口”相差 10 倍到 2,349 倍</h4>
+            </div>
+            <span class="phenom-stat num">SWA 10× Full · Linear 2,349× Full</span>
+          </div>
+          <div class="phenom-body">
+            <div class="phenom-svg-wrap">
+              <svg viewBox="0 0 460 205" xmlns="http://www.w3.org/2000/svg">
+                <!-- Case A: Gemma-4 10:1 -->
+                <text x="10" y="20" font-size="11.5" font-weight="700" fill="var(--text)">A. Gemma-4（5:1 滑窗为主）：1 个 SWA token = 10 个 Full token</text>
+                <rect x="10" y="30" width="24" height="22" rx="4" fill="var(--full)"/>
+                <text x="42" y="45" font-size="11" fill="var(--text-secondary)">1 Full token = <tspan font-weight="700" fill="var(--full)">10 KiB</tspan>（基准 1×）</text>
+                <rect x="10" y="58" width="240" height="24" rx="5" fill="var(--swa)"/>
+                <text x="130" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1 SWA token = 100 KiB（10×）</text>
+                <text x="258" y="74" font-size="10.5" font-weight="600" fill="var(--swa)">8K chunk：800 vs 80 MiB</text>
+
+                <line x1="10" y1="98" x2="450" y2="98" stroke="var(--border-strong)" stroke-dasharray="4 3"/>
+
+                <!-- Case B: Qwen3.8 2349:1 -->
+                <text x="10" y="118" font-size="11.5" font-weight="700" fill="var(--text)">B. Qwen3.8（3:1 线性为主）：1 个线性状态槽 = 2,349 个 Full token</text>
+                <rect x="10" y="128" width="5" height="22" rx="2" fill="var(--full)"/>
+                <text x="24" y="143" font-size="11" fill="var(--text-secondary)">1 Full token = <tspan font-weight="700" fill="var(--full)">32 KiB</tspan>（对比下细如发丝）</text>
+                <rect x="10" y="156" width="440" height="32" rx="6" fill="var(--linear)"/>
+                <text x="230" y="176" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">1 个 Linear / Mamba 状态槽 = 73.41 MiB/卡（= 2,349 Full tokens！）</text>
+              </svg>
+            </div>
+            <div class="phenom-content">
+              <div class="phenom-point"><b>为什么悬殊这么多？</b>混合模型里辅助层数量远多于全局层（如 Gemma-4 有 25 层滑窗 vs 5 层全局），或需要保存完整 FP32 递推矩阵（如 Qwen3.8 的 48 层 GDN 状态），导致两类缓存的<strong>单份显存开销完全不在一个量级</strong>。</div>
+              <div class="phenom-point"><b>带来的两大后果：</b>① <b>静态切池必然浪费</b>：固定切给辅助池的空间常年 85%–90% 闲置，把 Full 池饿死；② <b>动态共享极易失衡</b>：新来一段 8K chunk 时，要 800 MiB 的 SWA 远比要 80 MiB 的 Full 更容易先报“空间不足”，若淘汰不按空间代价跨池权衡，SWA 就会反复被迫自砍。</div>
+              <div class="phenom-point"><b>8×H800 实测后果：</b>静态默认配比下，Qwen3.8 预留 38.3 GB 状态池利用率不足 10%；Gemma-4 把 88.9% 显存锁死给 SWA，导致命中率跌至 <b>25.9%</b>、尾延迟飙至 <b>192 秒</b>。</div>
+              <a class="phenom-cta" href="#sec-memory">前往「3. 显存不对称拆解」拖动滑块亲自试算 →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Phenomenon 03: Linear Irreversibility Dilemma -->
+        <article class="phenom-card" style="--accent-bar: var(--linear);">
+          <div class="phenom-head">
+            <div class="phenom-title-wrap">
+              <span class="phenom-num">现象 03</span>
+              <h4>线性状态不能往回倒退：快照存太少就「分叉清零」，存太多又挤爆显存</h4>
+            </div>
+            <span class="phenom-stat num">单次分叉白算 20.3 万 tok · 密集存 +28.7% 显存税</span>
+          </div>
+          <div class="phenom-body">
+            <div class="phenom-svg-wrap">
+              <svg viewBox="0 0 460 205" xmlns="http://www.w3.org/2000/svg">
+                <!-- Sparse -->
+                <text x="10" y="18" font-size="11" font-weight="700" fill="var(--text)">A. 稀疏策略（仅在末尾 128K 存快照）：中段分叉全部白算</text>
+                <rect x="10" y="26" width="415" height="24" rx="5" fill="var(--full-soft)" stroke="var(--full)"/>
+                <text x="150" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--full)">0 ─────── Full KV 全部完好 ─────── 96K</text>
+                <text x="368" y="42" text-anchor="middle" font-size="10" fill="var(--text-muted)">128K</text>
+                <circle cx="422" cy="38" r="7" fill="var(--linear)"/>
+                <text x="415" y="65" text-anchor="end" font-size="10" font-weight="700" fill="var(--linear)">末尾有快照，但不能倒退！</text>
+                <line x1="296" y1="22" x2="296" y2="68" stroke="var(--tomb)" stroke-width="2" stroke-dasharray="4 2"/>
+                <text x="290" y="64" text-anchor="end" font-size="10" font-weight="700" fill="var(--tomb)">96K 分叉无快照 ✗</text>
+                <path d="M 292 78 L 18 78" stroke="var(--zombie)" stroke-width="2.2"/>
+                <polygon points="12,78 21,73 21,83" fill="var(--zombie)"/>
+                <text x="155" y="94" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--zombie)">0..96K Full KV 全作废，退回 0 重算（浪费 10.7%–14.7%）</text>
+
+                <line x1="10" y1="106" x2="450" y2="106" stroke="var(--border-strong)" stroke-dasharray="4 3"/>
+
+                <!-- Dense -->
+                <text x="10" y="124" font-size="11" font-weight="700" fill="var(--text)">B. 密集策略（每隔一段都存快照）：显存税飙升并诱发僵尸</text>
+                <rect x="10" y="132" width="440" height="26" rx="5" fill="var(--linear-soft)" stroke="var(--linear-border)"/>
+                <rect x="22" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="43" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="74" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="95" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="126" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="147" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="178" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="199" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="230" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="251" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="282" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="303" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="334" y="136" width="42" height="18" rx="3" fill="var(--linear)"/><text x="355" y="149" text-anchor="middle" font-size="9" fill="#fff">73MB</text>
+                <rect x="386" y="136" width="52" height="18" rx="3" fill="var(--tomb)"/><text x="412" y="149" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">撑爆池子</text>
+
+                <rect x="10" y="166" width="440" height="28" rx="6" fill="var(--tomb-soft)" stroke="var(--tomb)"/>
+                <text x="230" y="184" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--tomb)">多吃 +28.7% 显存 → 频繁淘汰快照 → 反向制造 42.7% 僵尸 KV</text>
+              </svg>
+            </div>
+            <div class="phenom-content">
+              <div class="phenom-point"><b>核心原因：</b>Full KV 像一排书签，可以从任意位置直接截断复用；而线性/Mamba 注意力靠单向递推不断把历史融进同一个矩阵，<strong>只能向前推演、不能往回倒退</strong>。想在位置 L 复用，必须在 ≤L 处提前留过一次状态快照。</div>
+              <div class="phenom-point"><b>两难困境：</b>在多轮 Agent 场景下，子任务分叉或剥离思考过程（<code>&lt;think&gt;</code>）经常发生在对话<strong>中段</strong>。<b>存太少</b>（只存末尾）会让中段分叉全部退回起点白算；<b>存太多</b>（每段都存）又因单槽高达 73.4 MiB 迅速撑爆显存，逼着系统频频删快照、制造大量僵尸 Full KV。</div>
+              <div class="phenom-point"><b>8×H800 实测后果：</b>Qwen3.8 默认稀疏模式单次分叉最多清零 <b>203,058</b> 个已命中 Full KV tokens（浪费 <b>10.7%–14.7%</b> 总计算量）；切到密集快照后，僵尸 Full KV 峰值冲到 <b>42.66%</b>。</div>
+              <a class="phenom-cta" href="#sec-insights">前往「4. 四大核心 Insight」看完整权衡分析 →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Phenomenon 04: Physical Unified vs Logical Disjoint -->
+        <article class="phenom-card" style="--accent-bar: var(--full);">
+          <div class="phenom-head">
+            <div class="phenom-title-wrap">
+              <span class="phenom-num">现象 04</span>
+              <h4>物理显存池已经统一了，为什么现有 7 种引擎方案还是会踩坑？</h4>
+            </div>
+            <span class="phenom-stat num">物理层 ✓ 已打通 · 逻辑协同淘汰 ✗ 仍是空白</span>
+          </div>
+          <div class="phenom-body">
+            <div class="phenom-svg-wrap">
+              <svg viewBox="0 0 460 205" xmlns="http://www.w3.org/2000/svg">
+                <!-- Top: Logical Eviction Layer (The Gap) -->
+                <rect x="10" y="10" width="440" height="94" rx="10" fill="var(--zombie-soft)" stroke="var(--zombie)" stroke-width="1.6" stroke-dasharray="5 3"/>
+                <text x="22" y="30" font-size="11.5" font-weight="800" fill="var(--zombie)">逻辑淘汰层：✗ 现有 7 种方案的共同空白（各删各的、未协同）</text>
+
+                <rect x="22" y="40" width="132" height="52" rx="7" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="88" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--zombie)">① 不联动清僵尸</text>
+                <text x="88" y="79" text-anchor="middle" font-size="10" fill="var(--text-secondary)">删 Aux 留孤立 Full</text>
+
+                <rect x="164" y="40" width="132" height="52" rx="7" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="230" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tomb)">② 无跨池体积比价</text>
+                <text x="230" y="79" text-anchor="middle" font-size="10" fill="var(--text-secondary)">无视 10× / 2,349×</text>
+
+                <rect x="306" y="40" width="132" height="52" rx="7" fill="var(--surface)" stroke="var(--zombie-border)"/>
+                <text x="372" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="var(--linear)">③ 不懂共享扇出</text>
+                <text x="372" y="79" text-anchor="middle" font-size="10" fill="var(--text-secondary)">误删多人公共前缀</text>
+
+                <!-- Bridge label -->
+                <text x="230" y="120" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">▲ 在动态共享池中，“淘汰谁”就等价于“把显存分给谁” ▲</text>
+
+                <!-- Bottom: Physical Memory Layer (Solved) -->
+                <rect x="10" y="129" width="440" height="66" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
+                <text x="22" y="149" font-size="11.5" font-weight="800" fill="var(--good)">物理显存层：✓ 已解决静态硬切分，不同注意力可动态互借 HBM</text>
+
+                <rect x="22" y="159" width="132" height="26" rx="6" fill="var(--surface)" stroke="var(--good)"/>
+                <text x="88" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">Jenga · LCM 两级页</text>
+
+                <rect x="164" y="159" width="132" height="26" rx="6" fill="var(--surface)" stroke="var(--good)"/>
+                <text x="230" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">vLLM v1 · 单物理块池</text>
+
+                <rect x="306" y="159" width="132" height="26" rx="6" fill="var(--surface)" stroke="var(--good)"/>
+                <text x="372" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">SGLang · ChainAlloc</text>
+              </svg>
+            </div>
+            <div class="phenom-content">
+              <div class="phenom-point"><b>底层已趋统一：</b>从早期静态硬切分，到 <b>Jenga</b> 的 LCM 两级页表、<b>vLLM v1</b> 的对齐单块池，再到 <b>SGLang</b> 的双端共享 <code>ChainAllocator</code>，学术界与工业界已经打通了物理显存互借。</div>
+              <div class="phenom-point"><b>上层淘汰仍是空白：</b>但在逻辑层决定“显存满时该删谁”时，现有方案要么按固定池顺序硬删、要么只看纯时间戳 LRU，既不联动收割失效的配对 Full KV，也不比较不同缓存腾出单位显存的重算代价，更不保护多人共享的前缀树父节点。</div>
+              <div class="phenom-point"><b>一页看全对比：</b>点击下方按钮即可切换到独立方案页，交互查看 <b>7 种现有方案</b>（含 Jenga / vLLM v1 / SGLang 各策略 / DeepSeek V4.1）的架构蓝图与源码/论文级盲区。</div>
+              <a class="phenom-cta" href="#sec-schemes">前往「1. 现有方案全景」横向拆解 7 种方案 →</a>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <!-- SECTION 1: Existing Schemes Blueprint -->
-    <section id="sec-schemes">
+    <!-- PAGE 1: Existing Schemes Blueprint -->
+    <section id="sec-schemes" class="page-view">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 01 · Architecture &amp; Source Audit</div>
@@ -1243,8 +1633,8 @@
       </div>
     </section>
 
-    <!-- SECTION 2: Interactive Coupling Simulator -->
-    <section id="sec-simulator">
+    <!-- PAGE 2: Interactive Coupling Simulator -->
+    <section id="sec-simulator" class="page-view">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 02 · Interactive Coupling Lab</div>
@@ -1305,8 +1695,8 @@
       </div>
     </section>
 
-    <!-- SECTION 3: Memory Asymmetry Calculator -->
-    <section id="sec-memory">
+    <!-- PAGE 3: Memory Asymmetry Calculator -->
+    <section id="sec-memory" class="page-view">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 03 · First-Principles Memory Math</div>
@@ -1343,8 +1733,8 @@
       </div>
     </section>
 
-    <!-- SECTION 4: Core Insights -->
-    <section id="sec-insights">
+    <!-- PAGE 4: Core Insights -->
+    <section id="sec-insights" class="page-view">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 04 · Key Research Insights</div>
@@ -1377,8 +1767,8 @@
       </div>
     </section>
 
-    <!-- SECTION 5: 12-Run Experimental Data Dashboard -->
-    <section id="sec-data">
+    <!-- PAGE 5: 12-Run Experimental Data Dashboard -->
+    <section id="sec-data" class="page-view">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Section 05 · Empirical Evidence (8× H800)</div>
@@ -1395,6 +1785,9 @@
         口径说明：所有实验均运行于 NVIDIA H800 (80GB) TP=2、AgentX 256K Trace（<code>semianalysisai/cc-traces-weka-062126-256k</code>，600s 稳态 Profiling，0.0% 错误率）。白盒诊断统计按 <code>req_id</code> 取窗口内最后一次匹配（key 长度 &gt;200）去重；僵尸 Full KV 占比以当前前缀树驻留 Full KV tokens 为分母；Ghost Regret 标签为基于驱逐墓碑表的启发式归因。
       </p>
     </section>
+
+    <!-- Bottom Prev/Next Page Navigation -->
+    <nav class="page-pager" id="pagePager" aria-label="子页面翻页导航"></nav>
   </main>
 
   <div class="svg-tooltip" id="tooltip"></div>
@@ -3705,6 +4098,93 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
       });
     });
 
+    // =========================================================================
+    // 6. Multi-Page Hash Router (Topbar Links & Prev/Next Pager)
+    // =========================================================================
+    const PAGES = [
+      { id: 'sec-bg',        label: '0. 背景与核心现象',   short: '背景与核心现象' },
+      { id: 'sec-schemes',   label: '1. 现有方案全景',     short: '现有方案全景' },
+      { id: 'sec-simulator', label: '2. 交互机制实验室',   short: '交互机制实验室' },
+      { id: 'sec-memory',    label: '3. 显存不对称拆解',   short: '显存不对称拆解' },
+      { id: 'sec-insights',  label: '4. 四大核心 Insight', short: '四大核心 Insight' },
+      { id: 'sec-data',      label: '5. H800 实测与矩阵',  short: 'H800 实测与矩阵' }
+    ];
+    const SUB_ANCHOR_TO_PAGE = {
+      'bg-anatomy-part': 'sec-bg',
+      'bg-phenomena-part': 'sec-bg'
+    };
+    let currentPageId = 'sec-bg';
+
+    function renderPager() {
+      const idx = PAGES.findIndex(p => p.id === currentPageId);
+      const prev = idx > 0 ? PAGES[idx - 1] : null;
+      const next = idx < PAGES.length - 1 ? PAGES[idx + 1] : null;
+      const pager = document.getElementById('pagePager');
+      if (!pager) return;
+      pager.innerHTML = `
+        <a class="pager-btn ${prev ? '' : 'disabled'}" href="${prev ? '#' + prev.id : '#sec-bg'}">
+          ← 上一页：${prev ? prev.label : ''}
+        </a>
+        <span class="pager-indicator">第 ${idx + 1} / ${PAGES.length} 页 · ${PAGES[idx].short}</span>
+        <a class="pager-btn next ${next ? '' : 'disabled'}" href="${next ? '#' + next.id : '#sec-bg'}">
+          下一页：${next ? next.label : ''} →
+        </a>
+      `;
+    }
+
+    function applyRouteFromHash(shouldScrollTop) {
+      const rawHash = (window.location.hash || '').replace(/^#/, '');
+      let targetPage = 'sec-bg';
+      let subAnchorId = null;
+
+      if (PAGES.some(p => p.id === rawHash)) {
+        targetPage = rawHash;
+      } else if (SUB_ANCHOR_TO_PAGE[rawHash]) {
+        targetPage = SUB_ANCHOR_TO_PAGE[rawHash];
+        subAnchorId = rawHash;
+      }
+
+      if (currentPageId === 'sec-simulator' && targetPage !== 'sec-simulator') {
+        stopPlay();
+      }
+      currentPageId = targetPage;
+
+      PAGES.forEach(p => {
+        const el = document.getElementById(p.id);
+        if (el) el.classList.toggle('active-page', p.id === targetPage);
+      });
+      document.querySelectorAll('[data-page-link]').forEach(a => {
+        a.classList.toggle('active', a.dataset.pageLink === targetPage);
+      });
+      renderPager();
+
+      const pageMeta = PAGES.find(p => p.id === targetPage);
+      if (pageMeta) {
+        document.title = pageMeta.id === 'sec-bg'
+          ? 'Hybrid Prefix Cache Atlas · 异构注意力前缀缓存图解与实证'
+          : `${pageMeta.short} · Hybrid Prefix Cache Atlas`;
+      }
+
+      if (subAnchorId) {
+        const subEl = document.getElementById(subAnchorId);
+        if (subEl && subEl.scrollIntoView) {
+          subEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else if (shouldScrollTop && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, 0);
+      }
+    }
+
+    window.addEventListener('hashchange', () => applyRouteFromHash(true));
+    document.querySelectorAll('[data-page-link], .brand').forEach(link => {
+      link.addEventListener('click', () => {
+        const href = (link.getAttribute('href') || '').replace(/^#/, '');
+        if (href === currentPageId && typeof window.scrollTo === 'function') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
+
     // Initial Boot
     renderBgModelTabs();
     renderBgLayerStack();
@@ -3719,6 +4199,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
     renderInsights();
     renderDataMainTabs();
     renderActiveDataTab();
+    applyRouteFromHash(false);
   </script>
 </body>
 </html>
