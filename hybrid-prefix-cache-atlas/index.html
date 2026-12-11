@@ -1856,7 +1856,7 @@ Mamba = 48L × [(48/2 v_heads × 128 × 128 × 4B FP32) + Conv(BF16)] = <b>76,97
                   <td style="text-align:center;" class="matrix-cell-no">✗</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 隐式错位</td>
                   <td style="text-align:center;" class="matrix-cell-part">△ 隐式错位</td>
-                  <td style="text-align:left;">释放时机不对称（SWA/Mamba 提前 deprioritize）导致隐式前缀断层</td>
+                  <td style="text-align:left;">Full 和 SWA 共用一条空闲队列。若所需的滑窗块先被覆盖，即使 Full KV 仍在，该前缀也可能需要重算。</td>
                 </tr>
                 <tr>
                   <td>SGLang Unified + default LRU</td>

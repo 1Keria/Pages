@@ -4,65 +4,42 @@ const SCHEMES = [
     group: 'engine',
     short: 'vLLM v1 统一块池',
     dot: '#2563eb',
-    badge: '单物理块池 · 全局 LRU',
+    badge: '共享块池 · 全局 LRU',
     badgeClass: 'full',
-    title: 'vLLM v1（Unified BlockPool + Global LRU + 释放时机不对称）',
-    phys: '不是静态分池！通过 kv_cache_planning 将所有 attention/state group 打包成相同字节大小的物理页（aliasing），共享同一个 BlockPool。',
-    logic: '所有 group 共享同一条全局 FreeKVCacheBlockQueue（LRU）。但不同 Manager 释放块的时机截然不同：SWA/Mamba 在请求运行期间调用 remove_skipped_blocks() / deprioritize_blocks() 提前释放旧窗或过期状态块。',
-    scope: 'vLLM v1 所有 Hybrid 模型（Full + SWA / Mamba / 压缩层）。',
-    code: ['v1/core/block_pool.py (FreeKVCacheBlockQueue)', 'v1/core/kv_cache_planning.py (_get_packed_kv_cache_groups)', 'v1/core/single_type_kv_cache_manager.py (remove_skipped_blocks)'],
+    title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
+    phys: 'Full（全局注意力）和 SWA（滑窗注意力）从同一个物理块池申请空间。一个块这次可以存 Full KV，下次分配时也可以存 SWA KV。',
+    logic: '普通缓存块用完后进入队尾。如果前缀再次命中，块会离队供请求使用。这样，闲置最久的普通块排在队首。无论新请求需要 Full 还是 SWA，都从同一个队首取块。',
+    scope: '图中以启用前缀缓存、共用一个 BlockPool 的 Full + SWA 模型为例。队列快照只画已缓存且引用数为零的普通块。没有前缀哈希的空闲块会优先用于分配。',
+    code: ['kv_cache_coordinator.py · BlockPool', 'block_pool.py · get_new_blocks / touch / free_blocks', 'single_type_kv_cache_manager.py · remove_skipped_blocks'],
     flaws: [
-      '隐式前缀错位依然存在：根因不是“独立 LRU”，而是 SWA/Mamba 块被提前放回全局队头（deprioritize_blocks）优先回收，而同一前缀对应的 Full 块仍滞留在队尾！',
-      '无耦合回收机制：当旧请求滑窗外/被取代的 Mamba 块先被全局队列覆写后，挂在同一前缀上的 Full 块无法被无损命中，沦为隐式失效滞留块。',
-      '全局队列只看块级 LRU 顺序与释放位置，不感知前缀树拓扑扇出，也未建模跨组重算代价差异。'
+      '滑窗向前推进时，请求可以提前释放窗外的 SWA 块。若没有其他请求引用，它就可以比仍在使用的 Full 块更早进入队列。此时旧 KV 仍可命中，直到块被重新分配。',
+      '若某个前缀恢复所需的 SWA 块已被覆盖，仅保留同一前缀的 Full KV 也无法从那个位置继续计算。'
     ],
-    drawSvg: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">vLLM v1 逻辑层：同页字节对齐 → 单一全局 LRU 队列，但入队时机不对称</text>
-        <!-- Managers -->
-        <rect x="16" y="34" width="290" height="72" rx="9" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
-        <text x="30" y="56" font-size="13" font-weight="700" fill="var(--full)">FullAttentionManager</text>
-        <text x="30" y="75" font-size="12" fill="var(--text-secondary)">请求结束后才释放块 → 排在 LRU 队尾（最晚淘汰）</text>
-        <text x="30" y="93" font-size="11.5" fill="var(--text-muted)" class="mono">append_n(blocks_to_evict_last)</text>
-
-        <rect x="374" y="34" width="290" height="72" rx="9" fill="var(--linear-soft)" stroke="var(--linear-border)" stroke-width="1.5"/>
-        <text x="388" y="56" font-size="13" font-weight="700" fill="var(--linear)">SlidingWindow / MambaManager</text>
-        <text x="388" y="75" font-size="12" fill="var(--text-secondary)">运行中提前释放窗外/历史块 → 塞到队头（最早淘汰）</text>
-        <text x="388" y="93" font-size="11.5" fill="var(--tomb)" font-weight="600" class="mono">remove_skipped_blocks() + deprioritize()</text>
-
-        <!-- Arrows into Global Queue -->
-        <path d="M 160 106 L 160 128 L 540 128 L 540 144" fill="none" stroke="var(--full)" stroke-width="2"/>
-        <polygon points="540,149 535,140 545,140" fill="var(--full)"/>
-        <path d="M 520 106 L 520 118 L 130 118 L 130 144" fill="none" stroke="var(--tomb)" stroke-width="2"/>
-        <polygon points="130,149 125,140 135,140" fill="var(--tomb)"/>
-
-        <!-- Global LRU Queue -->
-        <text x="16" y="143" font-size="12" font-weight="700" fill="var(--text-muted)">单一物理 BlockPool · 全局 FreeKVCacheBlockQueue（从左端 popleft 优先淘汰）</text>
-        <rect x="16" y="152" width="648" height="78" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
-
-        <rect x="26" y="164" width="128" height="54" rx="7" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5" stroke-dasharray="4 2"/>
-        <text x="90" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tomb)">队头：最先淘汰</text>
-        <text x="90" y="204" text-anchor="middle" font-size="11" fill="var(--text-secondary)">提前释放的 SWA/Mamba</text>
-
-        <rect x="164" y="164" width="110" height="54" rx="7" fill="var(--swa-soft)" stroke="var(--swa-border)"/>
-        <text x="219" y="188" text-anchor="middle" font-size="12" font-weight="700" fill="var(--swa)">较老 Aux 块</text>
-        <text x="219" y="205" text-anchor="middle" font-size="11" fill="var(--text-muted)">Group #1</text>
-
-        <rect x="284" y="164" width="120" height="54" rx="7" fill="var(--full-soft)" stroke="var(--full-border)"/>
-        <text x="344" y="188" text-anchor="middle" font-size="12" font-weight="700" fill="var(--full)">混合历史 Full 块</text>
-        <text x="344" y="205" text-anchor="middle" font-size="11" fill="var(--text-muted)">Group #0</text>
-
-        <rect x="414" y="164" width="238" height="54" rx="7" fill="var(--full)"/>
-        <text x="533" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">队尾：最晚淘汰（刚结束请求的 Full 块）</text>
-        <text x="533" y="204" text-anchor="middle" font-size="11" fill="#dbeafe">其配对的 Aux 块可能已在左端被覆写！</text>
-
-        <!-- Consequence box -->
-        <rect x="16" y="246" width="648" height="74" rx="10" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
-        <text x="32" y="269" font-size="13" font-weight="700" fill="var(--zombie)">关键洞察：统一物理池 ≠ 消除跨组前缀错位</text>
-        <text x="32" y="290" font-size="12" fill="var(--text)">1. 同一页字节对齐解决了静态显存孤岛，但释放时机不对称导致“Aux 块早死、Full 块晚死”。</text>
-        <text x="32" y="308" font-size="12" fill="var(--text)">2. 匹配时 find_longest_cache_hit 取各组交集 → 缺失 Aux 锚点使滞留队尾的 Full 块沦为隐式失效 KV。</text>
-      </svg>
-    `
+    drawDiagram: () => {
+      // Both rows show the same queue, before and after one allocation.
+      const queue = [
+        { id: 'A', type: 'Full' }, { id: 'B', type: 'SWA' },
+        { id: 'C', type: 'Full' }, { id: 'D', type: 'SWA' }
+      ];
+      const blocks = items => items.map(block => `
+        <li class="lru-block" data-attention="${block.type}">
+          <span>${block.type}</span><strong>块 ${block.id}</strong>
+        </li>`).join('');
+      return `
+        <figure class="lru-example">
+          <figcaption>新请求要一个 SWA 块，会取哪一块？</figcaption>
+          <p>四个缓存块都已空闲。蓝色存着全局注意力（Full）的 KV，绿色存着滑窗注意力（SWA）的 KV。</p>
+          <div class="lru-snapshot">
+            <div class="lru-caption"><strong>分配前</strong><span>队首先取 → 队尾后取</span></div>
+            <ol class="lru-queue" aria-label="分配前，从队首到队尾">${blocks(queue)}</ol>
+          </div>
+          <p class="lru-allocation"><strong>↓ 取队首 A</strong>新请求把 A 用作 SWA 块，A 原来的 Full KV 失效。</p>
+          <div class="lru-snapshot">
+            <div class="lru-caption"><strong>分配后</strong><span>B 成为新队首</span></div>
+            <ol class="lru-queue" aria-label="分配后，从队首到队尾">${blocks(queue.slice(1))}</ol>
+          </div>
+        </figure>`;
+    }
   },
   {
     id: 'sglang_static',
@@ -81,7 +58,7 @@ const SCHEMES = [
       '端到端尾延迟翻倍：Qwen3.8 静态池 TTFT P90 达 158–160s（统一池仅 64–70s）；Gemma-4 S1 TTFT P90 高达 192s、命中率跌至 25.9%。',
       '人工调优脆弱：即使 Gemma-4 手工调到 ratio=0.10（S2），SWA 吃紧后仍产生 2,010 次内部墓碑与 36.5% 峰值失效 Full KV，换模型/负载即失效。'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="diagRed1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -154,7 +131,7 @@ const SCHEMES = [
       'Mamba 仅做固定 512 步长且缺乏前缀树拓扑感知：不感知前缀树分叉点与扇出（fan-out），无法区分高复用枢纽与一次性叶子（论文亦明确留待结合 Marconi 等算法改进）。',
       '前缀缓存评测负载偏“整篇文档末尾多问”（arXiv-QA）：共享前缀均位于文章尾部，提前删窗外 SWA 总能受益；但在多轮 Agent 中段频繁分叉场景下，提前删窗外 SWA 与跨层不对称淘汰耦合会被放大。'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="diagRedJenga" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -262,7 +239,7 @@ const SCHEMES = [
       '删 Aux 不联动收割 Full：每次删内部 Aux 只置 None（墓碑），失去锚点的 Full KV 纹丝不动，反向挤压 Aux 空间，形成正反馈恶性循环。',
       '实测灾难：Gemma-4 S3 失效 Full KV 滚雪球至 98.42%（365 万 tok），SWA 被压到 22K，命中率跌至 14.37%（白盒有效 6.83%），吞吐暴跌 12×；Qwen3.8 G3-L3 失效 KV 峰值达 42.66%！'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="diagRed3" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -348,7 +325,7 @@ const SCHEMES = [
       '无法迁移到 SWA：SWA 是变长节点 + 连续 W 窗口语义（删中段代价≈0、删尾窗代价=整链），FlashStates 的等大单点检查点假设在 SWA 上根本不成立。',
       '同样不联动收割失效 Full KV：G4-L3 仍出现 508–608 次内部墓碑与 11.07%（131K tokens）峰值失效 KV。'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">FlashStates (state_cost) 逻辑结构：仅优化 Linear 单池内部，外层与 Full/SWA 完全割裂</text>
 
@@ -408,7 +385,7 @@ const SCHEMES = [
       '纯时间戳盲视 10:1 字节差与扇出：不优先清理代价≈0 的中段冗余 SWA，却可能误删 fanout=20 的热点分支窗口；且剥离 SWA 时硬编码 collapse_leaves=False，仍产生 2,980 次内部墓碑和 12.8%（208K）峰值失效 KV。',
       '高水位 ITL 尾部卡顿：S4 平均 ITL 飙至 933.8 ms，输出吞吐（31.7 tok/s）反落后于调优静态池 S2（51.0 tok/s）。'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="diagRed5" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -482,7 +459,7 @@ const SCHEMES = [
       '② 对于大窗口高占比 SWA（如 Gemma-4 W=1024 且 25 层 SWA，或 Gemma-2 / Llama-4 W=4096–8192），多层的感受野扩张 R = 1 + L(W - 1) 使无损重放代价极高，不能像 W=128 那样忽略。',
       '这也说明：工业界正在用不同特化补丁绕开问题，而通用异构前缀缓存的耦合淘汰问题仍是真正的底层缺口。'
     ],
-    drawSvg: () => `
+    drawDiagram: () => `
       <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
         <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">DeepSeek V4 / V4.1 如何绕开跨池错位，以及为什么不能推广到主流 Linear / 长窗 SWA</text>
 
@@ -531,7 +508,7 @@ function initSchemeGroup(group) {
           <span class="pill"></span>
         </div>
         <div class="scheme-diagram"></div>
-        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-muted);">
+        <div class="scheme-legend">
           <span class="legend-item"><span class="swatch" style="background:var(--full);"></span>Full KV（有效可达）</span>
           <span class="legend-item"><span class="swatch" style="background:var(--linear);"></span>Linear/GDN 状态槽</span>
           <span class="legend-item"><span class="swatch" style="background:var(--swa);"></span>SWA 滑窗 KV</span>
@@ -566,11 +543,12 @@ function initSchemeGroup(group) {
 }
 
 function renderSchemePanel(panel, s) {
+  panel.dataset.activeScheme = s.id;
   panel.querySelector('.scheme-title').textContent = s.title;
   const badge = panel.querySelector('.pill');
   badge.textContent = s.badge;
   badge.className = 'pill ' + s.badgeClass;
-  panel.querySelector('.scheme-diagram').innerHTML = s.drawSvg();
+  panel.querySelector('.scheme-diagram').innerHTML = s.drawDiagram();
 
   panel.querySelector('.info-stack').innerHTML = `
     <div class="info-box">
