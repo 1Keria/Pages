@@ -331,75 +331,28 @@ const SCHEMES = [
     group: 'engine',
     short: 'SGLang Joint LRU',
     dot: '#0d9488',
-    badge: '仅单窗口 SWA · 纯时间戳混排',
+    badge: '共享显存',
     badgeClass: 'swa',
-    title: 'SGLang 动态池 + Joint LRU（--radix-eviction-policy joint_lru）',
-    phys: '物理层同样是 KVArena + ChainAllocator 双端共享字节池（Full ↓ + SWA ↑），且需开启 compaction。',
-    logic: '绕过 4 阶段硬砍顺序！把所有可淘汰 Full 叶子和 SWA 节点（含内部节点）倒进同一个最小堆，纯粹按访问时间戳 (time, comp_type) 混排淘汰，够了就停。',
-    scope: '源码硬编码限制：仅限单窗口 SWA 且无 Linear 状态（families.count(TREE_WINDOW)==1 and TREE_STATE not in families）。',
-    code: ['unified_tree_core_interface.py#L172-L195 (uses_joint_lru)', 'unified_tree_core.py#L1853-L1912 (start_joint_eviction)', 'unified_radix_cache.py#L1541-L1586 (_evict_by_joint_lru)'],
-    flaws: [
-      '成功止住 S3 正反馈恶化（Gemma-4 S4 TTFT P50 1.43s 最优，命中率 79.33%），因为冷 Full 叶子能与 SWA 一起排队被回收。',
-      '显式禁用 Linear/Mamba 模型，无法与 FlashStates 统一：碰到 KDA/GDN/Mamba 或多窗口直接失效回退到默认 LRU。',
-      '纯时间戳盲视 10:1 字节差与扇出：不优先清理代价≈0 的中段冗余 SWA，却可能误删 fanout=20 的热点分支窗口；且剥离 SWA 时硬编码 collapse_leaves=False，仍产生 2,980 次内部墓碑和 12.8%（208K）峰值失效 KV。',
-      '高水位 ITL 尾部卡顿：S4 平均 ITL 飙至 933.8 ms，输出吞吐（31.7 tok/s）反落后于调优静态池 S2（51.0 tok/s）。'
-    ],
+    title: 'SGLang Joint LRU · Full 和 SWA 一起排，最久没用的先回收',
+    phys: '和动态池 + LRU 一样，Full 和 SWA 共用一片显存。显存可以整理时，一侧释放的空间也能给另一侧用。',
+    logic: '普通 LRU 先选类型，再从该类挑最久没用的候选。Joint LRU 把可回收的 Full 分支末端和 SWA 窗口放在一起，按上次使用时间选。',
+    scope: '开启前缀缓存且动态池能整理显存时生效。模型须只有一种 SWA 窗口，且无 Mamba 等状态缓存。',
+    code: ['--radix-eviction-policy joint_lru', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1541-L1585">查看淘汰实现</a>'],
+    flaws: ['如果被回收的 SWA 窗口正好在分叉处，新请求即使找到 Full KV，也可能要回退重算。<a href="sglang-ideal.html#fork-case">看分叉示例</a>'],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="diagRed5" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="#ef4444"/>
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
-          </pattern>
-        </defs>
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">Joint LRU 逻辑层：打破了 short 优先硬砍，但用“原始时间戳”做唯一标尺</text>
-
-        <!-- Unified Timestamp Heap -->
-        <rect x="16" y="34" width="440" height="122" rx="10" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="2"/>
-        <text x="32" y="57" font-size="13.5" font-weight="800" fill="var(--swa)">混合时间戳最小堆 Min-Heap (key = last_access_time)</text>
-        <!-- Items in heap -->
-        <rect x="32" y="70" width="94" height="44" rx="6" fill="var(--full)"/>
-        <text x="79" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Full 叶子</text>
-        <text x="79" y="105" text-anchor="middle" font-size="10.5" fill="#dbeafe">t=102s · 10K</text>
-
-        <rect x="134" y="70" width="102" height="44" rx="6" fill="var(--swa)"/>
-        <text x="185" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">SWA 内部节点</text>
-        <text x="185" y="105" text-anchor="middle" font-size="10.5" fill="#ccfbf1">t=105s · fan=20</text>
-
-        <rect x="244" y="70" width="96" height="44" rx="6" fill="var(--full)"/>
-        <text x="292" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Full 叶子</text>
-        <text x="292" y="105" text-anchor="middle" font-size="10.5" fill="#dbeafe">t=118s · 200K</text>
-
-        <rect x="348" y="70" width="96" height="44" rx="6" fill="var(--swa)"/>
-        <text x="396" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">冗余中段 SWA</text>
-        <text x="396" y="105" text-anchor="middle" font-size="10.5" fill="#ccfbf1">t=140s · 代价≈0</text>
-
-        <text x="32" y="142" font-size="11.5" fill="var(--text)">堆顶弹出 SWA 时强制 <tspan class="mono" font-weight="700">collapse_leaves=False</tspan>（只剥 SWA、绝不联动删 Full → 仍留失效 KV）</text>
-
-        <!-- Disabled Linear Box -->
-        <rect x="472" y="34" width="192" height="122" rx="10" fill="var(--bg-subtle)" stroke="var(--zombie-border)" stroke-dasharray="5 4"/>
-        <text x="488" y="57" font-size="13" font-weight="700" fill="var(--zombie)">Linear / GDN 禁用</text>
-        <text x="488" y="80" font-size="11.5" fill="var(--text-secondary)" class="mono">TREE_STATE not in</text>
-        <text x="488" y="96" font-size="11.5" fill="var(--text-secondary)" class="mono">  families</text>
-        <text x="488" y="122" font-size="12" fill="var(--text-muted)">· Qwen3.8 / GLM-5.3 /</text>
-        <text x="488" y="140" font-size="12" fill="var(--text-muted)">  多窗口 SWA 均不生效</text>
-
-        <!-- ChainAllocator Balanced-ish -->
-        <text x="16" y="180" font-size="12" font-weight="700" fill="var(--text-muted)">物理层：止住了 98% 正反馈恶化，但仍残留 ~10–13% 失效 KV 与高水位 ITL 抖动</text>
-        <rect x="16" y="190" width="648" height="54" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-        <rect x="18" y="192" width="248" height="50" rx="7" fill="var(--swa)"/>
-        <text x="142" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">SWA 约 165K–213K tokens (~45%)</text>
-        <rect x="268" y="192" width="66" height="50" fill="url(#diagRed5)"/>
-        <text x="301" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">失效~12%</text>
-        <rect x="336" y="192" width="326" height="50" rx="7" fill="var(--full)"/>
-        <text x="499" y="221" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">有效 Full KV 约 2.07M–3.24M tokens</text>
-
-        <!-- Summary -->
-        <rect x="16" y="258" width="648" height="60" rx="10" fill="var(--full-soft)" stroke="var(--full-border)"/>
-        <text x="32" y="281" font-size="12.5" font-weight="700" fill="var(--full)">Gemma-4 S4 实测双面性：TTFT 全场最优，但吞吐与尾 ITL 输给人工静态池 S2</text>
-        <text x="32" y="302" font-size="12" fill="var(--text)">TTFT Avg 13.38s / P50 1.43s（全场第一），但 2,980 次内部墓碑 + 高水位全池 95% 拥塞使输出吞吐仅 31.7 tok/s（S2 为 51.0）。</text>
-      </svg>
-    `
+      <figure class="lru-example joint-lru-demo">
+        <figcaption>新请求缺 SWA 空间，为什么可能先淘汰 Full？</figcaption>
+        <p>起初这三个候选都可以回收。越靠右，上次使用得越早。</p>
+        <ol class="lru-queue joint-queue" aria-label="候选按上次使用时间从近到远排列">
+          <li class="lru-block" data-attention="Full"><strong>Full C</strong><span>1 分钟前</span><small></small></li>
+          <li class="lru-block" data-attention="SWA"><strong>SWA B</strong><span>3 分钟前</span><small></small></li>
+          <li class="lru-block" data-attention="Full"><strong>Full A</strong><span>5 分钟前</span><small></small></li>
+        </ol>
+        <div class="static-pool-action">
+          <p data-joint-result aria-live="polite" aria-atomic="true"></p>
+          <button type="button" data-joint-step></button>
+        </div>
+      </figure>`
   },
   {
     id: 'deepseek_v41',
@@ -590,6 +543,34 @@ function initDynamicPool(demo) {
   render();
 }
 
+function initJointLru(figure) {
+  const steps = [
+    { message: 'Full A 已经 5 分钟没用，比 SWA B 更久，先选 A。', action: '淘汰 Full A' },
+    { message: 'A 的 Full KV 已回收。这个分支末端如果还有 SWA 窗口，也一起释放。空间够用就停。', action: '如果还缺空间，再淘汰一次' },
+    { message: '接下来轮到 SWA B。只释放 B 的窗口，同一节点的 Full KV 仍在显存里。', action: '重新演示' }
+  ];
+  const candidates = Array.from(figure.querySelectorAll('.lru-block')).reverse();
+  const result = figure.querySelector('[data-joint-result]');
+  const button = figure.querySelector('[data-joint-step]');
+  let step = 0;
+  function render() {
+    candidates.forEach((card, rank) => {
+      const released = rank < step;
+      const next = rank === step && step < steps.length - 1;
+      card.classList.toggle('is-released', released);
+      card.classList.toggle('is-next', next);
+      card.querySelector('small').textContent = released ? '已释放' : next ? '先淘汰' : '';
+    });
+    result.textContent = steps[step].message;
+    button.textContent = steps[step].action;
+  }
+  button.addEventListener('click', () => {
+    step = (step + 1) % steps.length;
+    render();
+  });
+  render();
+}
+
 function schemeControl(scheme, panelId) {
   const label = `<span class="tab-dot" style="background:${scheme.dot}"></span>${scheme.short}`;
   if (panelId && !scheme.file) {
@@ -690,6 +671,8 @@ function renderSchemePanel(panel, s) {
   if (staticPools) initStaticPools(staticPools);
   const dynamicPool = panel.querySelector('.dynamic-pool-demo');
   if (dynamicPool) initDynamicPool(dynamicPool);
+  const jointLru = panel.querySelector('.joint-lru-demo');
+  if (jointLru) initJointLru(jointLru);
 }
 
 const schemeGroup = document.querySelector('[data-scheme-group]');
