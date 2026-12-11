@@ -679,6 +679,23 @@ h2 {
   border: 1px solid var(--border-strong);
   border-radius: 7px;
 }
+.scheme-detail { grid-column: 1 / -1; }
+.jenga-eviction { margin: 0; scroll-margin-top: 10rem; }
+.jenga-rules { display: grid; gap: 10px; }
+.jenga-rules .paper-step { margin: 0; }
+.jenga-rules + .paper-step { border-top: 1px solid var(--border); padding-top: 12px; }
+@container (min-width: 56rem) {
+  .jenga-rules { grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .jenga-rules .paper-step { margin-top: 12px; }
+}
+.jenga-priority { margin: 12px 0; padding-left: 1.7em; }
+.jenga-priority li { padding: 3px 0 3px 4px; }
+.jenga-priority li::marker { color: var(--text-muted); font-weight: 700; }
+.jenga-candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.jenga-candidates small { color: var(--text-secondary); }
+@container (max-width: 30rem) {
+  .jenga-candidates { grid-template-columns: 1fr; }
+}
 .paper-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .paper-replay { grid-template-columns: 1fr auto 1fr auto 1fr; }
 .paper-block {

@@ -102,7 +102,7 @@ const SCHEMES = [
     phys: '大页取各类小页字节数的最小公倍数，一次只交给一种缓存。按任一种尺寸切分都没有零头，切出的小页仍可能空着。',
     logic: '整页淘汰时，看每张大页内最近的一次访问，最久没用的先回收。拿不到整页时，优先借同类型的空小页，最后才淘汰同类型的小页。',
     scope: '论文讨论图文 KV、滑窗和 Mamba 状态。一次前缀复用能接到哪里，取决于所有层都能命中的最远位置。',
-    code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">论文 §4.1 · 两级分页</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">§5.4 · 淘汰顺序</a>'],
+    code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">论文 §4.1 · 两级分页</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS1">§5.1 · 访问时间与前缀长度</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">§5.4 · 淘汰顺序</a>'],
     flaws: ['只要还有一个图像小页正在使用，其余空位就只能留给图像缓存。Jenga 尽量把同一请求的小页放在一起，让整张大页更容易腾空。'],
     drawDiagram: () => `
       <figure class="lru-example paper-map">
@@ -126,6 +126,41 @@ const SCHEMES = [
             <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
             <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
           </div>
+        </div>
+      </figure>`,
+    detail: `
+      <figure class="lru-example paper-map jenga-eviction" id="jenga-eviction">
+        <figcaption>请求要一个 384 B 文本小页，什么时候会淘汰缓存？</figcaption>
+        <p>从上往下找，哪一步拿到小页就停。正在被请求使用的小页不能淘汰。</p>
+        <div class="jenga-rules">
+          <ol class="jenga-priority">
+            <li><b>用本请求的空小页。</b>先找已关联到这个请求、尚未存放缓存的文本小页。</li>
+            <li><b>取一张空大页。</b>整页切成文本小页，取其中一个。</li>
+            <li><b>按 LRU 淘汰整张大页。</b>候选大页内的每个小页都还存有缓存，且都没有请求在用。整页清空后可改作文本页。</li>
+            <li><b>借一个同类型的空小页。</b>前三步都拿不到时，可用其他请求名下的空文本小页。</li>
+            <li><b>按 LRU 淘汰一个文本小页。</b>从可淘汰的文本小页里选最久没用的，只回收这一个。</li>
+          </ol>
+          <div class="paper-step">
+            <h4>第 3 步怎样选大页？看每张大页里最近用过的小页</h4>
+            <p>下图两张大页都可淘汰。格子里标的是每个小页上次被访问的时间。</p>
+            <div class="jenga-candidates">
+              <div>
+                <strong>A · 文本大页</strong>
+                <div class="jenga-page"><span class="paper-block" data-kind="full">8 分钟前</span><span class="paper-block" data-kind="full">1 分钟前</span></div>
+                <small>整页最近一次访问距今 1 分钟</small>
+              </div>
+              <div>
+                <strong>B · 图像大页</strong>
+                <div class="jenga-page"><span class="paper-block" data-kind="image">6 分钟前</span><span class="paper-block" data-kind="image">5 分钟前</span><span class="paper-block" data-kind="image">4 分钟前</span></div>
+                <small>整页最近一次访问距今 4 分钟</small>
+              </div>
+            </div>
+            <p class="lru-allocation"><strong>先淘汰 B，保留 A。</strong>B 整页已有 4 分钟没用，A 在 1 分钟前还被访问过。B 的三个图像小页一起清空，768 B 就能重新切给文本。</p>
+          </div>
+        </div>
+        <div class="paper-step">
+          <h4>Full 和 SWA 的访问时间怎样更新？</h4>
+          <p>Full 会刷新当前请求所有已用位置的访问时间。SWA 只刷新窗口内的位置，因此窗外的小页保留较早的时间戳。对文本小页，访问时间相同时，前缀更长、位置更靠后的小页先淘汰。</p>
         </div>
       </figure>`
   },
@@ -481,6 +516,7 @@ function initSchemeGroup(group) {
         <div class="scheme-diagram"></div>
       </div>
       <div class="card card-pad info-stack"></div>
+      <div class="scheme-detail" hidden></div>
     </div>
   `);
   const controls = group.querySelector('.tab-strip');
@@ -545,6 +581,9 @@ function renderSchemePanel(panel, s) {
       <ul>${s.flaws.map(f => `<li>${f}</li>`).join('')}</ul>
     </div>
   `;
+  const detail = panel.querySelector('.scheme-detail');
+  detail.innerHTML = s.detail || '';
+  detail.hidden = !s.detail;
   const sharedPool = panel.querySelector('.shared-pool-diagram');
   if (sharedPool) initSharedPool(sharedPool);
   const staticPools = panel.querySelector('.static-pools');
