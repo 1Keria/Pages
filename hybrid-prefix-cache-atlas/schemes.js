@@ -207,17 +207,25 @@ const SCHEMES = [
     dot: '#dc2626',
     badge: '共享显存 · 分类 LRU',
     badgeClass: 'swa',
-    title: 'SGLang 动态共享池 · Full 和 SWA 如何共享显存、选择淘汰对象',
+    title: 'SGLang 动态共享池 · Full 和 SWA 共享显存，各自按 LRU 淘汰',
     phys: '两侧优先利用各自带内可用的空位，也可以向中间的空闲显存扩展。若空洞在带内，分配器可在条件允许时搬动活页，让另一侧用上腾出的空间。',
-    logic: '先查单独申请也放不下的类型。整笔请求仍放不下时，普通 Full + SWA 路径依次查 Full、SWA。每回收一个候选就重查，空间够用即停。',
-    scope: '页大小取自 Gemma-4 单卡实测（BF16，TP=2，普通 LRU）。图中截取 450 KiB，中间是唯一空闲区，S1 恰好是边界上可立即回收的窗口页。',
+    logic: '先查单独申请也放不下的类型，按该类的 LRU 回收。若两类单独都放得下、合起来却放不下，本配置先查 Full，再查 SWA。每回收一个候选就重查整笔需求，够用即停。',
+    scope: 'Gemma-4 实测使用 BF16、TP=2，每页 1 个 token，每张 GPU 的共享池为 36.46 GiB。动画用其中 450 KiB 举例，S1 位于可立即回收的边界。',
     code: [
+      '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/arg_groups/fields/memory.py#L25-L96">启动参数定义</a>',
       '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/kv/memory/arena.py#L90-L105">共享显存布局</a>',
       '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1002-L1046">回收顺序</a>'
     ],
     flaws: ['Full 淘汰整叶时会一并释放叶上仍驻留的窗口。反过来，SWA 可只释放内部节点的窗口。本次实测中，一个节点释放了 274 个 token 的窗口缓存，Full 仍占显存。'],
     drawDiagram: () => `
       <div class="dynamic-pool-demo">
+        <div class="arena-settings">
+          <h4>启动参数</h4>
+          <dl>
+            <div><dt><code>--enable-unified-memory</code></dt><dd>开启动态池，Full 和 SWA 从同一片显存按需取页。</dd></div>
+            <div><dt><code>--radix-eviction-policy lru</code></dt><dd>使用普通 LRU。先选回收类型，再从该类选最久未用的候选。</dd></div>
+          </dl>
+        </div>
         <figure class="arena-physical">
           <figcaption>物理共享 · 两侧怎样分配显存？</figcaption>
           <p>SWA 每页 100 KiB，Full 每页 10 KiB。中间的斜纹是两侧都能申请的空闲显存。</p>
@@ -236,7 +244,7 @@ const SCHEMES = [
         </figure>
         <figure class="arena-eviction">
           <figcaption>逻辑淘汰 · 缺页时先回收谁？</figcaption>
-          <p>只列当前可淘汰的节点。每行从最近用过排到最久未用，右端是本类的 LRU。</p>
+          <p>每行只给本类的可淘汰节点排序。轮到 SWA 就取 SWA 行的最右端，即使 Full 行的 F1 更久没用也会保留。</p>
           <div class="static-banks">
             ${['Full', 'SWA'].map(name => `
               <div class="static-bank" data-bank="${name.toLowerCase()}">

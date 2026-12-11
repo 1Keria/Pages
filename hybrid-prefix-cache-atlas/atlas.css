@@ -907,6 +907,12 @@ h2 {
   gap: 12px;
   margin: 12px 0 0;
 }
+.arena-settings h4 { margin: 0 0 6px; font-size: 14px; }
+.arena-settings dl { display: grid; gap: 6px; margin: 0; }
+.arena-settings dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.arena-settings dt { overflow-wrap: anywhere; }
+.arena-settings code { font: 600 12px/1.5 var(--mono); }
+.arena-settings dd { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .dynamic-pool-demo figure {
   margin: 0;
   padding: clamp(12px, 2vw, 22px);
