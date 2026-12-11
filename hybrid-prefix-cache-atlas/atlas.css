@@ -720,9 +720,15 @@ h2 {
 .lru-allocation strong { display: block; color: var(--text); }
 
 .joint-lru-map { --column-gap: 8px; }
+.joint-case-title { margin: 0 0 6px; font-size: 1rem; }
+.joint-comparison + .joint-case-title {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-strong);
+}
 .joint-queue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .joint-queue li { align-content: center; }
-.joint-queue li:first-child { box-shadow: inset 0 0 0 2px var(--full); }
+.joint-queue li:first-child { box-shadow: inset 0 0 0 2px currentColor; }
 .joint-branch {
   position: relative;
   width: calc(50% + var(--column-gap) / 2);

@@ -341,9 +341,10 @@ const SCHEMES = [
     flaws: ['如果被回收的 SWA 窗口正好在分叉处，新请求即使找到 Full KV，也可能要回退重算。<a href="sglang-ideal.html#fork-case">看分叉示例</a>'],
     drawDiagram: () => `
       <figure class="lru-example joint-lru-map">
-        <figcaption>都选中 Full A，前缀 A 的 SWA 会怎样？</figcaption>
-        <p>两边都把可回收的普通 Full 和 SWA 缓存一起排，最久没用的在左。假设前缀 A 的两类缓存都还在显存里。</p>
-        <ol class="lru-queue joint-queue" aria-label="两种引擎各自的候选顺序示例，左侧先回收">
+        <figcaption>选中 Full 或 SWA，前缀 A 会留下什么？</figcaption>
+        <p>两种引擎都把可回收的普通 Full 和 SWA 缓存一起排，最久没用的在左。下面两种情况都从 A 的两类缓存齐全时开始，各看一次回收。</p>
+        <h3 class="joint-case-title">先选中 Full A</h3>
+        <ol class="lru-queue joint-queue" aria-label="Full A 排在队首时的候选顺序">
           <li class="lru-block"><strong>Full A</strong><span>本次选中</span></li>
           <li class="lru-block" data-attention="SWA"><strong>SWA B</strong></li>
           <li class="lru-block" data-attention="SWA"><strong>SWA A</strong></li>
@@ -359,6 +360,25 @@ const SCHEMES = [
             <h4 id="joint-sglang">SGLang Joint LRU<small>回收整个分支末端</small></h4>
             <div class="joint-cache"><strong>Full A</strong><span>释放</span></div>
             <div class="joint-cache"><strong>SWA A</strong><span>随末端一起释放</span></div>
+          </section>
+        </div>
+        <h3 class="joint-case-title">先选中 SWA A</h3>
+        <ol class="lru-queue joint-queue" aria-label="SWA A 排在队首时的候选顺序">
+          <li class="lru-block" data-attention="SWA"><strong>SWA A</strong><span>本次选中</span></li>
+          <li class="lru-block"><strong>Full B</strong></li>
+          <li class="lru-block"><strong>Full A</strong></li>
+        </ol>
+        <div class="joint-branch" aria-hidden="true"></div>
+        <div class="joint-comparison">
+          <section class="joint-engine" aria-labelledby="joint-vllm-swa">
+            <h4 id="joint-vllm-swa">vLLM v1<small>回收选中的 SWA 块</small></h4>
+            <div class="joint-cache kept"><strong>Full A</strong><span>本次保留</span></div>
+            <div class="joint-cache"><strong>SWA A</strong><span>释放</span></div>
+          </section>
+          <section class="joint-engine" aria-labelledby="joint-sglang-swa">
+            <h4 id="joint-sglang-swa">SGLang Joint LRU<small>只回收节点上的窗口</small></h4>
+            <div class="joint-cache kept"><strong>Full A</strong><span>本次保留</span></div>
+            <div class="joint-cache"><strong>SWA A</strong><span>释放</span></div>
           </section>
         </div>
       </figure>`
