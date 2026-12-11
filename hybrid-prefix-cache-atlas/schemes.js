@@ -243,33 +243,42 @@ const SCHEMES = [
     group: 'papers',
     short: 'FlashStates 检查点',
     dot: '#7c3aed',
-    badge: '按重算代价保留状态',
+    badge: '注意力 KV + 递推快照',
     badgeClass: 'linear',
-    title: 'FlashStates · 保留哪些检查点，能省下更多重算？',
-    phys: '即使一轮对话结束在 KV 块中间，FlashStates 也能把当时的递推状态存成检查点。下次从这里继续，需要同时找到检查点和对应的注意力 KV。',
-    logic: '论文用上次使用时记下的基准分，加上「预计重算时间 ÷ 实际能腾出的块数」，先回收总分最低的候选。其他请求仍在用的共享块会保留。',
-    scope: '论文面向同时使用注意力 KV 和递推状态的模型。SGLang 的 state_cost 只给递推检查点打分，Full KV 单独按 LRU 排序。',
+    title: 'FlashStates · 下一轮怎样从第 1001 个 token 接着算？',
+    phys: '注意力层逐个 token 保存 KV。递推层每读一个 token 就更新自己的状态，轮次结束时可以单独存一份快照，即使最后一个 KV 页只写了一部分。',
+    logic: '显存紧张时，比较淘汰后重算要花的时间和实际能腾出的显存。近期使用情况相近时，腾出同样多的显存，优先淘汰重算更便宜的恢复点。',
+    scope: '论文面向注意力与递推层混合的模型，如注意力搭配线性注意力或 Mamba。SGLang 的 state_cost 只调整递推快照的淘汰顺序，Full KV 仍按 LRU 回收。',
     code: ['<a href="https://github.com/FutureMLS-Lab/FlashStates/blob/e3ff1fdb46e560ef1b1755662727ae2f1e83b23a/docs/FlashStates_Release.pdf">FlashStates 论文 §3–4</a>', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_cache/components/mamba.py#L682-L759">SGLang 检查点评分</a>'],
-    flaws: ['丢掉检查点后，即使这段前缀的 Full KV 还在，也要从更早的可用检查点往前算。整条路径都没有检查点时，就从头重算。'],
+    flaws: ['假如 A 只留下第 960 个 token 的快照及所需 KV，下次就要重算 961–1000 这 40 个旧 token，才能处理新输入。'],
     drawDiagram: () => `
       <figure class="lru-example paper-map">
-        <figcaption>同样是 A 和 B，为什么会选中不同的淘汰对象？</figcaption>
-        <p>假设 A、B 位于不同分支，都可回收且上次使用时的基准分相同。重算 A 需 8 ms，重算 B 需 6 ms。</p>
-        <div class="paper-step">
-          <h4>FlashStates 论文 · 比较每释放一块要付出多少重算</h4>
-          <div class="paper-pair">
-            <div class="paper-block" data-kind="released"><strong>A · 先淘汰</strong><span>8 ms ÷ 4 块 = 2 ms/块</span></div>
-            <div class="paper-block" data-kind="kept"><strong>B · 保留</strong><span>6 ms ÷ 1 块 = 6 ms/块</span></div>
+        <figcaption>A 在第 1000 个 token 结束时，快照存在哪？</figcaption>
+        <p>假设每页能放 64 个 token 的 KV。前 960 个刚好写满 15 页，下面放大 A 的第 16 页。</p>
+        <div class="flash-tail">
+          <div class="flash-page">
+            <div class="flash-written"><b>961–1000</b><small>已写 40 格 KV</small></div>
+            <div class="flash-empty"><b>1001–1024</b><small>空余 24 格</small></div>
           </div>
-          <p>A 的检查点和仅由 A 占用的 KV 合计腾出 4 块。其他前缀还需用的共享 KV 会留下。</p>
+          <div class="paper-block flash-checkpoint"><strong>A 的递推快照</strong><small>读完第 1000 个时单独保存</small></div>
         </div>
-        <div class="paper-step">
-          <h4>SGLang state_cost · 比较恢复递推检查点的耗时</h4>
-          <div class="paper-pair">
-            <div class="paper-block" data-kind="kept"><strong>A · 保留</strong><span>重算 8 ms</span></div>
-            <div class="paper-block" data-kind="released"><strong>B · 先淘汰</strong><span>重算 6 ms</span></div>
+        <p>下一轮沿用 A 的前 1000 个 token，再追加 20 个。用这份快照和前 1000 个的 KV，就只需计算新增的 20 个。</p>
+      </figure>
+      <figure class="lru-example paper-map">
+        <figcaption>淘汰 A 的恢复点，哪些 KV 跟着释放？</figcaption>
+        <p>A 和 B 的前 960 个 token 相同，从 961 起内容不同，各写自己的尾页。假设这次选中 A，B 继续保留。</p>
+        <div class="flash-fork">
+          <div class="paper-block flash-shared" data-kind="full"><strong>共享 KV · 保留</strong><span>1–960 · 共 15 页</span><small>B 仍在用</small></div>
+          <div class="flash-branches">
+            <div class="flash-branch">
+              <div class="paper-block" data-kind="released"><strong>A 的尾页</strong><span>整页释放</span><small>页内写了 40 格 KV</small></div>
+              <div class="paper-block" data-kind="released"><strong>A 的快照</strong><span>释放</span><small>第 1000 个 token</small></div>
+            </div>
+            <div class="flash-branch">
+              <div class="paper-block" data-kind="kept"><strong>B 的尾页</strong><span>保留</span><small>B 的 961–1024</small></div>
+              <div class="paper-block" data-kind="kept"><strong>B 的快照</strong><span>保留</span><small>第 1024 个 token</small></div>
+            </div>
           </div>
-          <p>若新请求要从 B 接着算，就从 B 所在分支上更早的可用检查点重算到 B。</p>
         </div>
       </figure>`
   },

@@ -743,6 +743,69 @@ h2 {
 .paper-block:is([data-kind="swa"], [data-kind="kept"]) { background: var(--swa-soft); border-color: var(--swa-border); }
 .paper-block[data-kind="free"] { background: var(--surface); border-style: dashed; }
 .paper-block[data-kind="released"] { background: var(--zombie-soft); border: 1px dashed var(--zombie); }
+.flash-tail { margin: 14px 0; }
+.flash-page {
+  display: grid;
+  grid-template-columns: 5fr 3fr;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  overflow: hidden;
+  text-align: center;
+}
+.flash-page > div { display: grid; padding: 7px 2px 0; }
+.flash-page > div::after {
+  content: "";
+  height: 8px;
+  margin-top: 5px;
+  border-top: 1px solid var(--border-strong);
+  background-image: linear-gradient(to right, var(--border-strong) 1px, transparent 1px);
+}
+.flash-written { background: var(--full-soft); }
+.flash-written::after { background-size: 20% 100%; }
+.flash-empty { border-left: 1px dashed var(--linear); background: var(--bg-subtle); }
+.flash-empty::after { background-size: calc(100% / 3) 100%; }
+.flash-checkpoint {
+  position: relative;
+  left: 62.5%; /* 40 of the 64 slots have been written. */
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 72%;
+  margin-top: 15px;
+  border-color: var(--linear-border);
+  background: var(--linear-soft);
+}
+.flash-checkpoint::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 16px;
+  border-left: 2px solid var(--linear);
+}
+.flash-fork {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.flash-shared, .flash-branches, .flash-branch { position: relative; }
+.flash-shared::after, .flash-branches::before, .flash-branch::before {
+  content: "";
+  position: absolute;
+  border-color: var(--text-muted);
+}
+.flash-shared::after { left: 100%; top: 50%; width: 17px; border-top: 1px solid var(--text-muted); }
+.flash-branches { display: grid; grid-auto-rows: 1fr; }
+.flash-branches::before { top: 25%; bottom: 25%; border-left: 1px solid var(--text-muted); }
+.flash-branch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 0 4px 16px; }
+.flash-branch::before { top: 50%; left: 0; width: 16px; border-top: 1px solid var(--text-muted); }
+@container (max-width: 25rem) {
+  .flash-fork { grid-template-columns: 1fr; gap: 0; }
+  .flash-shared::after { display: none; }
+  .flash-branches { margin-left: 12px; }
+  .flash-branches::before { top: 0; }
+}
 .paper-arrow { place-self: center; color: var(--text-muted); }
 @container (max-width: 22rem) {
   .paper-block { padding-inline: 4px; }
