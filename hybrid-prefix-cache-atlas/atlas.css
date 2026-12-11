@@ -680,18 +680,50 @@ h2 {
   border-radius: 7px;
 }
 .scheme-detail { grid-column: 1 / -1; }
-.jenga-eviction { margin: 0; scroll-margin-top: 10rem; }
+.jenga-eviction { margin: 0; }
+.jenga-eviction, .jenga-search { scroll-margin-top: 10rem; }
 .jenga-cases { display: grid; gap: 16px; margin: 14px 0; }
 .jenga-cases > .paper-step { display: flex; flex-direction: column; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.jenga-cases > .paper-step > p { flex: 1; }
 @container (min-width: 40rem) {
   .jenga-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jenga-cases > .paper-step > .jenga-page:has(.paper-block[data-kind="released"]) { margin-top: auto; }
 }
-.jenga-order { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
-.jenga-order summary { cursor: pointer; font-weight: 600; }
-.jenga-priority { margin: 12px 0; padding-left: 1.7em; }
-.jenga-priority li { padding: 3px 0 3px 4px; }
-.jenga-priority li::marker { color: var(--text-muted); font-weight: 700; }
+.jenga-flow { margin: 14px 0 0; padding: 0; list-style: none; }
+.jenga-flow li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr);
+  align-items: center;
+  gap: 0 6px;
+}
+.jenga-test, .jenga-result {
+  padding: 7px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+.jenga-test { display: flex; align-items: baseline; gap: 6px; }
+.jenga-test small { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.jenga-test b {
+  flex: none;
+  width: 1.55em;
+  border-radius: 50%;
+  text-align: center;
+  color: var(--bg);
+  background: var(--text);
+}
+.jenga-result { background: var(--surface); }
+.jenga-flow li:is(:nth-child(3), :nth-child(5)) .jenga-result {
+  border-color: var(--tomb-border);
+  background: var(--tomb-soft);
+}
+.jenga-yes, .jenga-miss, .jenga-end { color: var(--text-secondary); font-size: 12px; }
+.jenga-miss, .jenga-end { grid-column: 1; padding: 4px 0 4px 12px; }
+.jenga-end { grid-column: 1 / -1; }
+@container (max-width: 22rem) {
+  .jenga-flow li { gap: 0 3px; font-size: 13px; }
+  .jenga-test, .jenga-result { padding: 5px; }
+  .jenga-test { gap: 3px; }
+}
 .paper-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .paper-replay { grid-template-columns: 1fr auto 1fr auto 1fr; }
 .paper-block {

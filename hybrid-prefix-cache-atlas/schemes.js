@@ -98,41 +98,50 @@ const SCHEMES = [
     dot: '#d97706',
     badge: '整块跨类型 LRU',
     badgeClass: 'tomb',
-    title: 'Jenga · Full 和 SWA 分块存，回收整块时一起比 LRU',
+    title: 'Jenga · 新请求需要 Full 时，按什么顺序找空间？',
     phys: '每块显存容量相同，一次只装一种 KV。块内按该类型的尺寸分格，整块清空后可以换给另一种类型。',
     logic: '整块回收时，把可回收的 Full 块和 SWA 块一起比较。每块看其中最近用过的一格，整体最久没用的先回收。退到只回收一格时，只在请求所需的类型里选。',
     scope: '图中的格数和访问时间用于举例。论文把外框叫作「大页」，把里面的一格叫作「小页」。',
     code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">显存分配 · §4.1</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS1">访问顺序 · §5.1</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">淘汰顺序 · §5.4</a>'],
     flaws: ['Full A 被回收后，SWA A 可以继续留在显存里。后续请求要复用这段完整前缀，仍需同时满足 Full 和 SWA 的命中条件。'],
     drawDiagram: () => `
-      <figure class="lru-example paper-map">
-        <figcaption>Full 和 SWA 一起比 LRU 时，比的是哪一块？</figcaption>
-        <p>假设只有这两块能整块回收。Full A 和 SWA A 对应同一个 token 位置，分别存在蓝框和绿框里。</p>
-        <div class="paper-step">
-          <h4>Full 块 · 最近一次访问在 4 分钟前</h4>
-          <div class="jenga-page">
-            <span class="paper-block" data-kind="full"><b>Full A</b><small>5 分钟前</small></span>
-            <span class="paper-block" data-kind="full"><b>Full B</b><small>4 分钟前</small></span>
-          </div>
-        </div>
-        <div class="paper-step">
-          <h4>SWA 块 · 最近一次访问在 1 分钟前</h4>
-          <div class="jenga-page">
-            <span class="paper-block" data-kind="swa"><b>SWA A</b><small>5 分钟前</small></span>
-            <span class="paper-block" data-kind="swa"><b>SWA C</b><small>1 分钟前</small></span>
-            <span class="paper-block" data-kind="swa"><b>SWA D</b><small>3 分钟前</small></span>
-          </div>
-        </div>
-        <p class="lru-allocation"><strong>先回收 Full 块，SWA A 本次保留。</strong>两边的 A 都是 5 分钟前用过。另一条请求 1 分钟前还用过 C，Full 块则已有 4 分钟没用。</p>
+      <figure class="lru-example paper-map jenga-search" id="jenga-priority">
+        <figcaption>申请一个 Full 格，从第 1 步开始</figcaption>
+        <p>有就向右，拿到空间即停。没有才沿箭头往下找。</p>
+        <ol class="jenga-flow" aria-label="申请一个 Full 格的五步优先级">
+          ${[
+            ['本请求有空 Full 格？', '直接用这一格。'],
+            ['有整块空闲显存？', '切成 Full 格，取一格。'],
+            ['有整块可淘汰？<small>每格都有缓存，且都没有请求占用</small>', 'Full 块和 SWA 块一起比 LRU，清空最久没用的整块，再分给 Full。'],
+            ['能借到空 Full 格？', '用其他请求关联的空 Full 格。'],
+            ['有可淘汰的 Full 格？', '只在 Full 格里比 LRU，回收最久没用的一格。']
+          ].map(([question, action], i) => `
+            <li>
+              <div class="jenga-test"><b aria-hidden="true">${i + 1}</b><strong>${question}</strong></div>
+              <span class="jenga-yes">有 →</span>
+              <div class="jenga-result">${action}</div>
+              ${i < 4 ? '<span class="jenga-miss">↓ 没有</span>' : '<span class="jenga-end">↓ 也没有：本次找不到可用空间。</span>'}
+            </li>`).join('')}
+        </ol>
       </figure>`,
     detail: `
       <figure class="lru-example paper-map jenga-eviction" id="jenga-eviction">
-        <figcaption>选中 Full 后，对应的 SWA A 会一起释放吗？</figcaption>
-        <p>下面是两种独立情况。每次开始时，Full A 和 SWA A 都在显存里。</p>
+        <figcaption>第 3 步和第 5 步都可能选中 Full，但释放范围不同</figcaption>
+        <p>下面是两次独立的分配。Full A 和 SWA A 对应同一个 token 位置，分别在两个块里。</p>
         <div class="jenga-cases">
           <div class="paper-step">
-            <h4>回收整个 Full 块</h4>
-            <p>沿用上图。Full 块中的 A、B 都没有请求占用，整块被选中。</p>
+            <h4>第 3 步找到整块 → 到这里就停</h4>
+            <p>假设这两块里的每格都有缓存，且都没有请求占用。看每块里最近用过的一格。</p>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="full"><b>Full A</b><small>5 分钟前</small></span>
+              <span class="paper-block" data-kind="full"><b>Full B</b><small>4 分钟前</small></span>
+            </div>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="swa"><b>SWA A</b><small>5 分钟前</small></span>
+              <span class="paper-block" data-kind="swa"><b>SWA C</b><small>1 分钟前</small></span>
+              <span class="paper-block" data-kind="swa"><b>SWA D</b><small>3 分钟前</small></span>
+            </div>
+            <p>Full 整块已有 4 分钟没用，SWA 在 1 分钟前还用过 C，先回收 Full 块。</p>
             <div class="jenga-page">
               <span class="paper-block" data-kind="released"><b>Full A</b><small>释放</small></span>
               <span class="paper-block" data-kind="released"><b>Full B</b><small>同块释放</small></span>
@@ -140,8 +149,18 @@ const SCHEMES = [
             <div class="paper-block" data-kind="kept"><b>SWA A · 本次保留</b><small>它在另一块显存里</small></div>
           </div>
           <div class="paper-step">
-            <h4>只回收一个 Full 格</h4>
-            <p>假设没有整块可回收，也没有空 Full 格。新请求需要 Full，A 是最久没用的可回收 Full 格，B 仍在用。</p>
+            <h4>第 3 步没有整块，第 4 步也借不到 → 才到第 5 步</h4>
+            <p>假设只有下面两块。Full B 和 SWA C 都在使用，两块都不能整块回收。</p>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="full"><b>Full A</b><small>可回收</small></span>
+              <span class="paper-block" data-kind="full"><b>Full B</b><small>正在用</small></span>
+            </div>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="swa"><b>SWA A</b><small>可回收</small></span>
+              <span class="paper-block" data-kind="swa"><b>SWA C</b><small>正在用</small></span>
+              <span class="paper-block" data-kind="swa"><b>SWA D</b><small>可回收</small></span>
+            </div>
+            <p>也没有空 Full 格可借。第 5 步只比较 Full，这里只有 A 可回收。</p>
             <div class="jenga-page">
               <span class="paper-block" data-kind="released"><b>Full A</b><small>释放</small></span>
               <span class="paper-block" data-kind="full"><b>Full B</b><small>仍在用</small></span>
@@ -150,17 +169,7 @@ const SCHEMES = [
           </div>
         </div>
         <p>同一位置在两层都被访问时，Jenga 会对齐访问时间。两份 KV 可能先后被选中，但淘汰 Full A 不会自动删除 SWA A。</p>
-        <details class="jenga-order">
-          <summary>新请求需要 Full 时，查看完整的五步顺序</summary>
-          <ol class="jenga-priority">
-            <li>先用本请求已有的空 Full 格。</li>
-            <li>有整块空闲显存，就切成 Full 格。</li>
-            <li>在可回收的 Full 块和 SWA 块中按 LRU 选一整块。块内每格都须有缓存且没有请求占用。</li>
-            <li>借一个关联到其他请求的空 Full 格。</li>
-            <li>按 LRU 回收一个可淘汰的 Full 格。</li>
-          </ol>
-          <p>找到空间就停。Full 刷新当前请求所有已用位置的访问时间，SWA 只刷新窗口内的位置。同一次访问中时间相同的 token 格，可按前缀长度排序，位置靠后的先淘汰。</p>
-        </details>
+        <p>Full 会更新当前请求所有已用位置的访问时间，SWA 只更新窗口内的位置。访问时间相同的 token 格，前缀位置靠后的优先淘汰。</p>
       </figure>`
   },
   {
