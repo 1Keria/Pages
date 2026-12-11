@@ -498,19 +498,21 @@ function initSharedPool(figure) {
 
 function initStaticPools(figure) {
   // F1 and F2 have already released their SWA pages. S1 is an internal node.
+  const full = ['F6', 'F5', 'F4', 'F3', 'F2', 'F1'];
+  const swa = ['S6', 'S5', 'S4', 'S3', 'S2', 'S1'];
   const states = [
     {
-      full: ['F2', 'F1'], swa: ['S2', 'S1'], swaFree: 1,
+      full, swa, swaFree: 1,
       result: '请求 A 要从两池各取 1 页。Full 已满，SWA 还有 1 页空闲。',
       action: '运行请求 A'
     },
     {
-      full: ['A', 'F2'], swa: ['A', 'S2', 'S1'], swaFree: 0,
+      full: ['A', ...full.slice(0, -1)], swa: ['A', ...swa], swaFree: 0,
       result: 'Full 淘汰 F1，SWA 用空闲页，保留 S1。请求 A 结束后，A 排在两边的最左端。',
       action: '运行请求 B'
     },
     {
-      full: ['B', 'A'], swa: ['B', 'A', 'S2'], swaFree: 0,
+      full: ['B', 'A', ...full.slice(0, -2)], swa: ['B', 'A', ...swa.slice(0, -1)], swaFree: 0,
       result: '请求 B 也各需 1 页。两池都满，Full 淘汰 F2，SWA 淘汰 S1 的滑窗缓存。B 用完后排到左端。',
       action: '还原示例'
     }
