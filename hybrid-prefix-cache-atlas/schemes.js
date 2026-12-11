@@ -67,35 +67,27 @@ const SCHEMES = [
     badge: '启动时定容量',
     badgeClass: '',
     title: 'SGLang 静态分池 · Full 和 SWA 各用自己的显存',
-    phys: '启动时分别为 Full 和 SWA 预留显存，运行中一边的空位无法借给另一边。',
-    logic: 'Full 池满时，回收可淘汰的前缀树叶子，把叶子上各类缓存归还原池。',
-    scope: '图中以 Full + SWA 为例。使用递推状态的模型也可为 Mamba 状态单独建池。',
+    phys: '两池各自预留显存，空页只能在本池使用。两池每页的 token 数相同，每页占多少字节取决于各自的层数和 KV 形状。',
+    logic: 'Full 缺页时按 LRU 淘汰可回收的叶子。SWA 缺页时按自己的 LRU 选节点。内部节点可只释放 SWA，整叶淘汰会归还叶子上仍有的两类缓存。',
+    scope: '本站 Gemma-4 实测（BF16，TP=2）每页 1 个 token。按单卡各池的所有层合计，Full 每页占 10 KiB，SWA 每页占 100 KiB。',
     code: ['allocator/swa.py · SWATokenToKVPoolAllocator'],
     flaws: [
       '容量配比会影响复用。Gemma-4 实测中，调低 SWA 预留比例后，首 token 延迟 P90 从 192 秒降到 35 秒。'
     ],
     drawDiagram: () => `
       <figure class="static-pools">
-        <figcaption>Full 池满了，SWA 池还有空位，怎么办？</figcaption>
-        <p class="static-demand">新请求各需 1 个 Full 块和 1 个 SWA 块。下图的格子表示各池的槽位。</p>
+        <figcaption>哪个池缺页，就从哪个池的 LRU 端淘汰</figcaption>
+        <p class="static-demand">只画可淘汰的前缀节点。左边最近用过，右端标记 LRU 的节点最久没用。</p>
         <div class="static-banks">
-          <section class="static-bank" data-bank="full" aria-label="全局注意力专用池">
-            <h4>Full 专用池</h4>
-            <p>2 个槽位 · 已满</p>
-            <div class="static-slot">在用前缀</div>
-            <div class="static-slot" data-full-victim>旧前缀（可淘汰）</div>
-          </section>
-          <section class="static-bank" data-bank="swa" aria-label="滑窗注意力专用池">
-            <h4>SWA 专用池</h4>
-            <p data-swa-count>3 个槽位 · 空闲 2 个</p>
-            <div class="static-slot">在用滑窗</div>
-            <div class="static-slot is-free" data-swa-target>空位</div>
-            <div class="static-slot is-free">空位</div>
-          </section>
+          ${['Full', 'SWA'].map(name => `
+            <section class="static-bank" data-bank="${name.toLowerCase()}" aria-label="${name} 专用池">
+              <div class="static-bank-header"><h4>${name} 池</h4><span data-free-pages></span></div>
+              <ol class="static-queue" aria-label="${name} 池从最近使用到最久未用的候选节点"></ol>
+            </section>`).join('')}
         </div>
         <div class="static-pool-action">
-          <button type="button" data-static-step>分配给新请求</button>
-          <p aria-live="polite" data-static-result>两个空位都属于 SWA。Full 得先腾出自己的槽位。</p>
+          <p aria-live="polite" data-static-result></p>
+          <button type="button" data-static-step></button>
         </div>
       </figure>`
   },
@@ -505,25 +497,47 @@ function initSharedPool(figure) {
 }
 
 function initStaticPools(figure) {
-  const step = figure.querySelector('[data-static-step]');
-  const full = figure.querySelector('[data-full-victim]');
-  const swa = figure.querySelector('[data-swa-target]');
-  const result = figure.querySelector('[data-static-result]');
-  const count = figure.querySelector('[data-swa-count]');
-  let allocated = false;
-  step.addEventListener('click', () => {
-    allocated = !allocated;
-    full.textContent = allocated ? '新请求 · Full' : '旧前缀（可淘汰）';
-    swa.textContent = allocated ? '新请求 · SWA' : '空位';
-    swa.classList.toggle('is-free', !allocated);
-    full.classList.toggle('is-new', allocated);
-    swa.classList.toggle('is-new', allocated);
-    count.textContent = allocated ? '3 个槽位 · 空闲 1 个' : '3 个槽位 · 空闲 2 个';
-    result.textContent = allocated
-      ? 'Full 淘汰了旧前缀，SWA 用了一个空位。两个池的容量都没变。'
-      : '两个空位都属于 SWA。Full 得先腾出自己的槽位。';
-    step.textContent = allocated ? '还原示例' : '分配给新请求';
+  // F1 and F2 have already released their SWA pages. S1 is an internal node.
+  const states = [
+    {
+      full: ['F2', 'F1'], swa: ['S2', 'S1'], swaFree: 1,
+      result: '请求 A 要从两池各取 1 页。Full 已满，SWA 还有 1 页空闲。',
+      action: '运行请求 A'
+    },
+    {
+      full: ['A', 'F2'], swa: ['A', 'S2', 'S1'], swaFree: 0,
+      result: 'Full 淘汰 F1，SWA 用空闲页，保留 S1。请求 A 结束后，A 排在两边的最左端。',
+      action: '运行请求 B'
+    },
+    {
+      full: ['B', 'A'], swa: ['B', 'A', 'S2'], swaFree: 0,
+      result: '请求 B 也各需 1 页。两池都满，Full 淘汰 F2，SWA 淘汰 S1 的滑窗缓存。B 用完后排到左端。',
+      action: '还原示例'
+    }
+  ];
+  const button = figure.querySelector('[data-static-step]');
+  let index = 0;
+  function render() {
+    const state = states[index];
+    for (const bank of figure.querySelectorAll('[data-bank]')) {
+      const kind = bank.dataset.bank;
+      const free = kind === 'full' ? 0 : state.swaFree;
+      bank.querySelector('[data-free-pages]').textContent = free ? '空闲 1 页' : '已满';
+      const nodes = state[kind];
+      bank.querySelector('ol').innerHTML = nodes.map((id, i) => {
+        const tail = i === nodes.length - 1;
+        const entering = i === 0 && index > 0;
+        return `<li class="static-slot${entering ? ' is-new' : ''}"><b>${id}</b>${tail ? '<span class="static-lru">LRU</span>' : ''}</li>`;
+      }).join('');
+    }
+    figure.querySelector('[data-static-result]').textContent = state.result;
+    button.textContent = state.action;
+  }
+  button.addEventListener('click', () => {
+    index = (index + 1) % states.length;
+    render();
   });
+  render();
 }
 
 function initSchemeGroup(group) {

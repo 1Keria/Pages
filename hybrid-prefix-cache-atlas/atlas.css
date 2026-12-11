@@ -811,6 +811,7 @@ h2 {
 }
 
 .static-pools {
+  container-type: inline-size;
   margin: 12px 0 0;
   padding: clamp(12px, 2vw, 22px);
   background: var(--surface);
@@ -839,19 +840,48 @@ h2 {
   --bank-fill: var(--swa-soft);
   --bank-border: var(--swa-border);
 }
+.static-bank-header { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .static-bank h4 { margin: 0; font-size: 15px; }
-.static-bank p { margin: 0 0 9px; color: var(--text-secondary); font-size: 12px; }
+.static-bank-header span { color: var(--text-secondary); font-size: 12px; }
+.static-queue {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
 .static-slot {
-  margin-top: 5px;
-  padding: 6px 3px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
   background: var(--bank-fill);
   border: 1px solid var(--bank-border);
   border-radius: 5px;
-  text-align: center;
-  font-size: 13px;
+  font: 600 15px/1.3 var(--font-mono, monospace);
 }
-.static-slot.is-free { border: 1px dashed var(--border-strong); background: var(--bg-subtle); color: var(--text-secondary); }
-.static-slot.is-new { border-color: var(--bank-color); font-weight: 700; }
+.static-slot:last-child { border: 2px solid var(--bank-color); }
+.static-lru {
+  padding: 1px 5px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 11px;
+}
+@container (max-width: 460px) {
+  .static-banks { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .static-slot.is-new { animation: static-slot-arrive 360ms ease-out; }
+  @keyframes static-slot-arrive {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
 .static-pool-action { margin-top: 14px; }
 .static-pool-action button {
   padding: 7px 14px;
@@ -863,7 +893,7 @@ h2 {
   font-weight: 600;
   cursor: pointer;
 }
-.static-pool-action p { margin: 8px 0 0; color: var(--text-secondary); }
+.static-pool-action p { margin: 0 0 8px; color: var(--text-secondary); }
 
 .info-stack {
   display: flex;
