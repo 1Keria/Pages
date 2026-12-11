@@ -7,13 +7,12 @@ const SCHEMES = [
     badge: '共享块池 · 全局 LRU',
     badgeClass: 'full',
     title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
-    phys: 'Full（全局注意力）和 SWA（滑窗注意力）从同一个物理块池申请空间。一个块这次可以存 Full KV，下次分配时也可以存 SWA KV。',
-    logic: '普通缓存块用完后进入队尾。如果前缀再次命中，块会离队供请求使用。这样，闲置最久的普通块排在队首。无论新请求需要 Full 还是 SWA，都从同一个队首取块。',
-    scope: '图中以启用前缀缓存、共用一个 BlockPool 的 Full + SWA 模型为例。队列快照只画已缓存且引用数为零的普通块。没有前缀哈希的空闲块会优先用于分配。',
-    code: ['kv_cache_coordinator.py · BlockPool', 'block_pool.py · get_new_blocks / touch / free_blocks', 'single_type_kv_cache_manager.py · remove_skipped_blocks'],
+    phys: 'Full 和 SWA 共用一个显存块池。',
+    logic: '两类普通缓存块按 LRU 混排，闲置最久的块先回收。',
+    scope: '图中只画已缓存、当前没有请求占用的普通块。',
+    code: ['block_pool.py · get_new_blocks'],
     flaws: [
-      '滑窗向前推进时，请求可以提前释放窗外的 SWA 块。若没有其他请求引用，它就可以比仍在使用的 Full 块更早进入队列。此时旧 KV 仍可命中，直到块被重新分配。',
-      '若某个前缀恢复所需的 SWA 块已被覆盖，仅保留同一前缀的 Full KV 也无法从那个位置继续计算。'
+      '前缀所需的 SWA 块被覆盖后，即使 Full KV 还在，也要回退重算。'
     ],
     drawDiagram: () => {
       // Both rows show the same queue, before and after one allocation.
