@@ -94,74 +94,79 @@ const SCHEMES = [
   {
     id: 'jenga',
     group: 'papers',
-    short: 'Jenga 两级分页',
+    short: 'Jenga',
     dot: '#d97706',
-    badge: '按大页共享显存',
+    badge: '整块换用途',
     badgeClass: 'tomb',
-    title: 'Jenga · 共享大页，每种缓存按自己的尺寸切小页',
-    phys: '大页取各类小页字节数的最小公倍数，一次只交给一种缓存。按任一种尺寸切分都没有零头，切出的小页仍可能空着。',
-    logic: '整页淘汰时，看每张大页内最近的一次访问，最久没用的先回收。拿不到整页时，优先借同类型的空小页，最后才淘汰同类型的小页。',
-    scope: '论文讨论图文 KV、滑窗和 Mamba 状态。一次前缀复用能接到哪里，取决于所有层都能命中的最远位置。',
-    code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">论文 §4.1 · 两级分页</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS1">§5.1 · 访问时间与前缀长度</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">§5.4 · 淘汰顺序</a>'],
-    flaws: ['只要还有一个图像小页正在使用，其余空位就只能留给图像缓存。Jenga 尽量把同一请求的小页放在一起，让整张大页更容易腾空。'],
+    title: 'Jenga · 图像和文本怎样共用显存？',
+    phys: 'Jenga 选一个能被两种格子尺寸整除的容量。论文图 6 里，768 B 刚好能放 3 份图像 KV，也能放 2 份文本 KV。',
+    logic: '能回收整块时，先选整体最久没用的那块。只能回收一格时，就在所需类型里挑最久没用、也没有请求占用的一格。',
+    scope: '论文用同样的分配法管理不同类型的缓存。原文把图里的整块叫作「大页」，把里面的一格叫作「小页」。',
+    code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">显存分配 · §4.1</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS1">访问顺序 · §5.1</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">淘汰顺序 · §5.4</a>'],
+    flaws: ['一块显存只要还有图像 KV 在用，空出来的格子就只能继续放图像 KV。Jenga 尽量把同一请求的数据放在一起，让整块更容易同时用完。'],
     drawDiagram: () => `
       <figure class="lru-example paper-map">
-        <figcaption>同一张 768 B 大页，怎样从图像 KV 转给文本 KV？</figcaption>
-        <p>页尺寸取自论文图 6。三行画的是同一段显存。</p>
+        <figcaption>同一块 768 B 显存，两种放法</figcaption>
+        <p>外框圈出整块显存，里面一格放一份 KV。</p>
         <div class="paper-step">
-          <h4>图像 KV 占着两个小页，空位仍归图像用</h4>
+          <h4>放图像时，每格 256 B</h4>
           <div class="jenga-page">
-            <span class="paper-block" data-kind="image"><b>256 B</b><small>图像 KV</small></span>
-            <span class="paper-block" data-kind="image"><b>256 B</b><small>图像 KV</small></span>
-            <span class="paper-block" data-kind="free"><b>256 B</b><small>空闲</small></span>
+            <span class="paper-block" data-kind="image"><b>图像 KV</b><small>256 B</small></span>
+            <span class="paper-block" data-kind="image"><b>图像 KV</b><small>256 B</small></span>
+            <span class="paper-block" data-kind="free"><b>空位</b><small>256 B</small></span>
           </div>
         </div>
         <div class="paper-step">
-          <h4>图像小页全部释放，整页归还</h4>
-          <div class="jenga-page"><span class="paper-block" data-kind="free">空闲大页 · 768 B</span></div>
-        </div>
-        <div class="paper-step">
-          <h4>改分给文本 KV</h4>
+          <h4>等整块清空，再改放文本，每格 384 B</h4>
           <div class="jenga-page">
-            <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
-            <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
+            <span class="paper-block" data-kind="full"><b>文本 KV</b><small>384 B</small></span>
+            <span class="paper-block" data-kind="full"><b>文本 KV</b><small>384 B</small></span>
           </div>
         </div>
       </figure>`,
     detail: `
       <figure class="lru-example paper-map jenga-eviction" id="jenga-eviction">
-        <figcaption>请求要一个 384 B 文本小页，什么时候会淘汰缓存？</figcaption>
-        <p>从上往下找，哪一步拿到小页就停。正在被请求使用的小页不能淘汰。</p>
-        <div class="jenga-rules">
-          <ol class="jenga-priority">
-            <li><b>用本请求的空小页。</b>先找已关联到这个请求、尚未存放缓存的文本小页。</li>
-            <li><b>取一张空大页。</b>整页切成文本小页，取其中一个。</li>
-            <li><b>按 LRU 淘汰整张大页。</b>候选大页内的每个小页都还存有缓存，且都没有请求在用。整页清空后可改作文本页。</li>
-            <li><b>借一个同类型的空小页。</b>前三步都拿不到时，可用其他请求名下的空文本小页。</li>
-            <li><b>按 LRU 淘汰一个文本小页。</b>从可淘汰的文本小页里选最久没用的，只回收这一个。</li>
-          </ol>
+        <figcaption>显存满了，再来一份文本 KV，腾哪里？</figcaption>
+        <p>假设要放 384 B。图里的“可回收”表示缓存还在，但当前没有请求用它。</p>
+        <div class="jenga-cases">
           <div class="paper-step">
-            <h4>第 3 步怎样选大页？看每张大页里最近用过的小页</h4>
-            <p>下图两张大页都可淘汰。格子里标的是每个小页上次被访问的时间。</p>
-            <div class="jenga-candidates">
-              <div>
-                <strong>A · 文本大页</strong>
-                <div class="jenga-page"><span class="paper-block" data-kind="full">8 分钟前</span><span class="paper-block" data-kind="full">1 分钟前</span></div>
-                <small>整页最近一次访问距今 1 分钟</small>
-              </div>
-              <div>
-                <strong>B · 图像大页</strong>
-                <div class="jenga-page"><span class="paper-block" data-kind="image">6 分钟前</span><span class="paper-block" data-kind="image">5 分钟前</span><span class="paper-block" data-kind="image">4 分钟前</span></div>
-                <small>整页最近一次访问距今 4 分钟</small>
-              </div>
+            <h4>能清空一整块</h4>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="image"><b>图像</b><small>可回收</small></span>
+              <span class="paper-block" data-kind="image"><b>图像</b><small>可回收</small></span>
+              <span class="paper-block" data-kind="image"><b>图像</b><small>可回收</small></span>
             </div>
-            <p class="lru-allocation"><strong>先淘汰 B，保留 A。</strong>B 整页已有 4 分钟没用，A 在 1 分钟前还被访问过。B 的三个图像小页一起清空，768 B 就能重新切给文本。</p>
+            <p class="jenga-action">↓ 收回整块，改放文本</p>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="full"><b>新请求</b><small>384 B</small></span>
+              <span class="paper-block" data-kind="free"><b>空位</b><small>384 B</small></span>
+            </div>
+          </div>
+          <div class="paper-step">
+            <h4>每块都有请求在用，只能腾一格</h4>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="full"><b>文本 A</b><small>正在用</small></span>
+              <span class="paper-block" data-kind="released"><b>文本 B</b><small>可回收</small></span>
+            </div>
+            <p class="jenga-action">↓ B 最久没用，只换掉 B</p>
+            <div class="jenga-page">
+              <span class="paper-block" data-kind="full"><b>文本 A</b><small>仍在用</small></span>
+              <span class="paper-block" data-kind="full"><b>新请求</b><small>384 B</small></span>
+            </div>
           </div>
         </div>
-        <div class="paper-step">
-          <h4>Full 和 SWA 的访问时间怎样更新？</h4>
-          <p>Full 会刷新当前请求所有已用位置的访问时间。SWA 只刷新窗口内的位置，因此窗外的小页保留较早的时间戳。对文本小页，访问时间相同时，前缀更长、位置更靠后的小页先淘汰。</p>
-        </div>
+        <p><b>好几块都能清空时，怎么选？</b>看每块里面最近用过的那一格。甲最后一次在 1 分钟前用过，乙在 4 分钟前用过，就先清乙。</p>
+        <details class="jenga-order">
+          <summary>查看完整的五步查找顺序</summary>
+          <ol class="jenga-priority">
+            <li>先用本请求已有的空文本格。</li>
+            <li>有整块空闲显存，就切成文本格。</li>
+            <li>回收一整块缓存，各格都必须可回收。</li>
+            <li>借一个其他请求关联的空文本格。</li>
+            <li>回收一格最久没用的文本缓存。</li>
+          </ol>
+          <p>按顺序找到空间就停。Full 会更新当前请求所有已用位置的访问时间，SWA 只更新窗口内的位置。文本缓存访问时间相同时，靠近前缀末尾的位置先淘汰。</p>
+        </details>
       </figure>`
   },
   {
