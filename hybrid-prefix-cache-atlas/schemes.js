@@ -205,85 +205,54 @@ const SCHEMES = [
     group: 'engine',
     short: 'SGLang 动态池 + LRU',
     dot: '#dc2626',
-    badge: 'ChainAllocator · short 优先（恶性循环）',
-    badgeClass: 'zombie',
-    title: 'SGLang 动态共享池 + 默认 LRU（ChainAllocator + short-first _reclaim）',
-    phys: '开启 --enable-unified-memory：底层用 KVArena + ChainAllocator 构建双端对向生长字节池（Aux 向上生长 ↑，Full 向下生长 ↓），物理边界可动态移动。',
-    logic: '进入稳态填满后，_reclaim() 严格按固定 4 阶段顺序逐池淘汰：Stage 1: short（先自砍当前报空间不足的池子）→ Stage 2: FULL → Stage 3: STATE → Stage 4: WINDOW，完全不跨池比价！',
-    scope: 'SGLang 2026 开启 --enable-unified-memory 时的默认淘汰策略（适用于 Linear 和 SWA）。',
-    code: ['kv/build.py (KVArena + ChainAllocator)', 'unified_radix_cache.py#L1011-L1055 (_reclaim)', 'kv/alloc/chain.py#L725-L743 (_units_fit_on)'],
-    flaws: [
-      '棘轮自噬锁死（隐式分区）：Gemma-4 一次 8K chunk 需 800 MiB SWA vs 80 MiB Full → 剩余空隙小但 >80 MiB 时只有 SWA 进 short → 强迫 SWA 先把自己删光，绝不动旁边的 Full！',
-      '删 Aux 不联动收割 Full：每次删内部 Aux 只置 None（墓碑），失去锚点的 Full KV 纹丝不动，反向挤压 Aux 空间，形成正反馈恶性循环。',
-      '实测灾难：Gemma-4 S3 失效 Full KV 滚雪球至 98.42%（365 万 tok），SWA 被压到 22K，命中率跌至 14.37%（白盒有效 6.83%），吞吐暴跌 12×；Qwen3.8 G3-L3 失效 KV 峰值达 42.66%！'
+    badge: '共享显存 · 分类 LRU',
+    badgeClass: 'swa',
+    title: 'SGLang 动态共享池 · Full 和 SWA 如何共享显存、选择淘汰对象',
+    phys: '两侧优先利用各自带内可用的空位，也可以向中间的空闲显存扩展。若空洞在带内，分配器可在条件允许时搬动活页，让另一侧用上腾出的空间。',
+    logic: '先查单独申请也放不下的类型。整笔请求仍放不下时，普通 Full + SWA 路径依次查 Full、SWA。每回收一个候选就重查，空间够用即停。',
+    scope: '图中是本站 Gemma-4 实验的动态共享池。启动选项为 --enable-unified-memory，淘汰策略为普通 lru。',
+    code: [
+      '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/kv/memory/arena.py#L90-L105">共享显存布局</a>',
+      '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1002-L1046">回收顺序</a>'
     ],
+    flaws: ['Full 淘汰整叶时会一并释放叶上仍驻留的窗口。反过来，SWA 可只释放内部节点的窗口。本次实测中，一个节点释放了 274 个 token 的窗口缓存，Full 仍占显存。'],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="diagRed3" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="#ef4444"/>
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
-          </pattern>
-        </defs>
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">逻辑淘汰层：_reclaim() 写死 4 阶段顺序，绝不跨池比较</text>
-
-        <!-- 4 stages -->
-        <rect x="16" y="34" width="176" height="62" rx="8" fill="var(--zombie-soft)" stroke="var(--zombie)" stroke-width="2"/>
-        <text x="104" y="56" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--zombie)">Stage 1: short</text>
-        <text x="104" y="74" text-anchor="middle" font-size="11" fill="var(--text)">谁缺空间先狂删自己</text>
-        <text x="104" y="89" text-anchor="middle" font-size="10.5" fill="var(--zombie)" font-weight="700">800MB SWA 必然先触发!</text>
-
-        <path d="M 194 65 L 214 65" stroke="var(--text-muted)" stroke-width="2"/>
-        <polygon points="219,65 211,60 211,70" fill="var(--text-muted)"/>
-
-        <rect x="222" y="34" width="130" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-        <text x="287" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--full)">Stage 2: FULL</text>
-        <text x="287" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">short 删光才轮到</text>
-
-        <path d="M 354 65 L 374 65" stroke="var(--text-muted)" stroke-width="2"/>
-        <polygon points="379,65 371,60 371,70" fill="var(--text-muted)"/>
-
-        <rect x="382" y="34" width="130" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-        <text x="447" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--linear)">Stage 3: STATE</text>
-        <text x="447" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">Mamba / GDN 槽</text>
-
-        <path d="M 514 65 L 534 65" stroke="var(--text-muted)" stroke-width="2"/>
-        <polygon points="539,65 531,60 531,70" fill="var(--text-muted)"/>
-
-        <rect x="542" y="34" width="122" height="62" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-        <text x="603" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--swa)">Stage 4: WIN</text>
-        <text x="603" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">SWA 窗口</text>
-
-        <!-- Physical ChainAllocator -->
-        <text x="16" y="124" font-size="12" font-weight="700" fill="var(--text-muted)">物理层（ChainAllocator 双端对向生长）在稳态下被棘轮推死（Gemma-4 S3 实测）</text>
-        <rect x="16" y="136" width="648" height="72" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
-
-        <!-- SWA tiny 6% -->
-        <rect x="18" y="138" width="44" height="68" rx="7" fill="var(--swa)"/>
-        <text x="40" y="168" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">SWA</text>
-        <text x="40" y="185" text-anchor="middle" font-size="10" fill="#ccfbf1">22K</text>
-
-        <!-- Ratchet arrow pushing left -->
-        <path d="M 110 172 L 66 172" stroke="#fff" stroke-width="3"/>
-        <polygon points="62,172 72,166 72,178" fill="#fff"/>
-
-        <!-- Invalidated Full KV 90% -->
-        <rect x="64" y="138" width="560" height="68" rx="4" fill="url(#diagRed3)" class="zombie-pulse"/>
-        <text x="344" y="168" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">失效滞留 Full KV 滚雪球占满整池：峰值 98.42%（365 万 tokens · 35.8 GB）</text>
-        <text x="344" y="189" text-anchor="middle" font-size="12" fill="#fee2e2">← 删 SWA 不收割 Full，新 Full 继续吞并边界，把 SWA 挤到死角 ←</text>
-
-        <!-- Live Full tiny -->
-        <rect x="626" y="138" width="36" height="68" rx="6" fill="var(--full)"/>
-        <text x="644" y="175" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">2%</text>
-
-        <!-- Feedback loop diagram -->
-        <rect x="16" y="226" width="648" height="92" rx="10" fill="var(--surface)" stroke="var(--zombie-border)" stroke-width="1.5"/>
-        <text x="32" y="249" font-size="13" font-weight="800" fill="var(--zombie)">正反馈恶性循环（Invalidated KV Positive Feedback Loop）</text>
-        <text x="32" y="272" font-size="12.5" fill="var(--text)">① 8K Chunk 申请 800MB SWA → 仅 SWA 进 short → ② 疯狂删内部 SWA 留墓碑（不删 Full）</text>
-        <text x="32" y="292" font-size="12.5" fill="var(--text)">→ ③ 失去锚点的 Full 变为失效 KV 仍占显存，继续挤压 SWA → ④ 子请求命中墓碑全量重算 → 吞吐崩塌 12×</text>
-        <text x="32" y="310" font-size="11.5" fill="var(--text-muted)">配对复现（61 条完全相同请求）：S3 命中仅 58.95% / 中位延迟 242s；S4 79.33% / 12.6s（快 19.3×）。</text>
-      </svg>
-    `
+      <div class="dynamic-pool-demo">
+        <figure class="dynamic-figure">
+          <figcaption>物理共享 · 同一段空闲显存，两侧都能用</figcaption>
+          <p>Gemma-4 实测（BF16，TP=2）每页存 1 个 token。单卡上，SWA 每页占 100 KiB，Full 每页占 10 KiB。</p>
+          <div class="arena-addresses"><strong>SWA 向右扩展 →</strong><strong>← Full 向左扩展</strong></div>
+          <div class="arena-strip" aria-hidden="true">
+            <div class="arena-range" data-owner="swa"></div>
+            <div class="arena-range" data-owner="free" data-arena-gap></div>
+            <div class="arena-range" data-owner="full"></div>
+          </div>
+          <div class="arena-counts"><span>SWA × 1 页</span><strong data-arena-label></strong><span>Full × 10 页</span></div>
+          <div class="dynamic-choices" role="group" aria-label="比较中间 100 KiB 的用途">
+            <button type="button" data-arena-owner="free">初始空闲</button>
+            <button type="button" data-arena-owner="swa">给 SWA</button>
+            <button type="button" data-arena-owner="full">给 Full</button>
+          </div>
+          <p class="dynamic-feedback" data-arena-result aria-live="polite"></p>
+        </figure>
+        <figure class="dynamic-figure">
+          <figcaption>逻辑淘汰 · 先选类型，再取它的 LRU</figcaption>
+          <p>新请求同时要 1 页 Full 和 1 页 SWA，共 110 KiB。示例中每个候选占本类 1 页，每行右端最久未用。</p>
+          <div class="dynamic-choices" role="group" aria-label="选择初始连续空闲显存">
+            <button type="button" data-reclaim-gap="60">空闲 60 KiB</button>
+            <button type="button" data-reclaim-gap="100">空闲 100 KiB</button>
+          </div>
+          <div class="static-banks dynamic-queues">
+            ${['Full', 'SWA'].map(name => `
+              <div class="static-bank" data-bank="${name.toLowerCase()}">
+                <div class="static-bank-header"><h4>${name}</h4><span>${name === 'Full' ? '叶节点' : '窗口节点'}</span></div>
+                <ol class="static-queue" aria-label="${name} 候选，从最近使用到最久未用"></ol>
+              </div>`).join('')}
+          </div>
+          <p class="dynamic-feedback" data-reclaim-result aria-live="polite"></p>
+          <button class="dynamic-reclaim" type="button" data-reclaim-step></button>
+        </figure>
+      </div>`
   },
   {
     id: 'sglang_state_cost',
@@ -542,6 +511,72 @@ function initStaticPools(figure) {
   render();
 }
 
+function initDynamicPool(demo) {
+  const allocations = {
+    free: ['空闲 100 KiB', '图中截取 300 KiB。中间的 100 KiB 空着，两侧都可以申请。'],
+    swa: ['SWA × 1 页', 'SWA 从左边扩展，同一段 100 KiB 刚好存下 1 页 SWA。'],
+    full: ['Full × 10 页', 'Full 从右边扩展，同一段 100 KiB 刚好存下 10 页 Full。']
+  };
+  const ownerButtons = demo.querySelectorAll('[data-arena-owner]');
+  function allocate(owner) {
+    demo.querySelector('[data-arena-gap]').dataset.owner = owner;
+    const [label, description] = allocations[owner];
+    demo.querySelector('[data-arena-label]').textContent = label;
+    demo.querySelector('[data-arena-result]').textContent = description;
+    ownerButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.arenaOwner === owner));
+  }
+  ownerButtons.forEach(button => button.addEventListener('click', () => allocate(button.dataset.arenaOwner)));
+  allocate('free');
+
+  // The illustrated victims each occupy one page. F1 no longer has a window.
+  const queues = {
+    full: ['F6', 'F5', 'F4', 'F3', 'F2', 'F1'],
+    swa: ['S6', 'S5', 'S4', 'S3', 'S2', 'S1']
+  };
+  const cases = {
+    60: {
+      kind: 'swa',
+      before: '60 KiB 够放 Full，单放 SWA 都不够。先看 SWA 队尾的 S1。',
+      after: '回收内部节点 S1 的 1 页窗口，腾出 100 KiB。S1 的 Full 仍保留。现在两页都放得下，停止淘汰。'
+    },
+    100: {
+      kind: 'full',
+      before: '100 KiB 单放哪一类都够，两页一起还差 10 KiB。此时按默认顺序，先看 Full 队尾的 F1。',
+      after: '回收叶子 F1。它的窗口先前已释放，这次腾出 10 KiB Full。现在两页都放得下，SWA 队尾的 S1 保留。'
+    }
+  };
+  const gapButtons = demo.querySelectorAll('[data-reclaim-gap]');
+  const step = demo.querySelector('[data-reclaim-step]');
+  let gap = '60';
+  let reclaimed = false;
+  function showReclaim() {
+    const scenario = cases[gap];
+    gapButtons.forEach(button => button.setAttribute('aria-pressed', button.dataset.reclaimGap === gap));
+    demo.querySelectorAll('[data-bank]').forEach(bank => {
+      const kind = bank.dataset.bank;
+      const selected = kind === scenario.kind;
+      const nodes = selected && reclaimed ? queues[kind].slice(0, -1) : queues[kind];
+      bank.querySelector('ol').innerHTML = nodes.map((id, i) => {
+        const tail = i === nodes.length - 1;
+        const highlight = selected && tail && !reclaimed;
+        return `<li class="static-slot${highlight ? ' next-victim' : ''}"><b>${id}</b>${tail ? '<span class="static-lru">LRU</span>' : ''}</li>`;
+      }).join('');
+    });
+    demo.querySelector('[data-reclaim-result]').textContent = reclaimed ? scenario.after : scenario.before;
+    step.textContent = reclaimed ? '还原候选' : `回收 ${queues[scenario.kind].at(-1)}`;
+  }
+  gapButtons.forEach(button => button.addEventListener('click', () => {
+    gap = button.dataset.reclaimGap;
+    reclaimed = false;
+    showReclaim();
+  }));
+  step.addEventListener('click', () => {
+    reclaimed = !reclaimed;
+    showReclaim();
+  });
+  showReclaim();
+}
+
 function initSchemeGroup(group) {
   const schemes = SCHEMES.filter(s => s.group === group.dataset.schemeGroup);
   group.insertAdjacentHTML('beforeend', `
@@ -628,6 +663,8 @@ function renderSchemePanel(panel, s) {
   if (sharedPool) initSharedPool(sharedPool);
   const staticPools = panel.querySelector('.static-pools');
   if (staticPools) initStaticPools(staticPools);
+  const dynamicPool = panel.querySelector('.dynamic-pool-demo');
+  if (dynamicPool) initDynamicPool(dynamicPool);
 }
 
 initSchemeGroup(document.querySelector('[data-scheme-group]'));
