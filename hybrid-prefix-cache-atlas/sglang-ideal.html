@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SGLang 理想场景 · Hybrid Prefix Cache Atlas</title>
-  <link rel="stylesheet" href="atlas.css?v=84f1d7fc99" />
+  <link rel="stylesheet" href="atlas.css?v=030ec057c6" />
 </head>
 <body data-page="schemes-engine">
   <header class="topbar"></header>
@@ -27,7 +27,7 @@
         </div>
         <p data-ideal-state aria-live="polite" aria-atomic="true">生成第 8 个 token 后，Full 保留 1–8，SWA 保留 5–8。</p>
         <button class="tab-btn active" type="button" data-ideal-next>生成第 9 个 token</button>
-        <p class="ideal-takeaway">一个位置滑出窗口后，后续的 SWA 层都用不到它，Full 层仍会访问它。旧 SWA 按窗口位置释放，这个请求可以继续使用自己的 Full KV，无须回退重算。</p>
+        <p class="ideal-takeaway">一个位置滑出窗口后，后续的 SWA 层都用不到它，Full 层仍会访问它。旧 SWA 按窗口位置释放，这个请求可以继续使用自己的 Full KV，无须回退重算。<a href="#fork-case">看从旧位置分叉的反例 ↓</a></p>
       </figure>
 
       <div class="ideal-methods">
@@ -54,6 +54,45 @@
       </table>
       <p><strong>静态分池</strong>要用一套固定配比覆盖这两个阶段，Full 预留 160 MiB，SWA 预留 800 MiB，共 <strong>960 MiB</strong>。<strong>动态池</strong>按两类同时在用的总量计算，理想峰值为 <strong>880 MiB</strong>。两者保存的有效 KV 一样，这 80 MiB 差在预留方式。</p>
       <p class="ideal-sources">表中只计有效 KV 字节，实际分配峰值还受预填充和回收时机影响。<a href="https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json">模型配置</a> · <a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/kv/advance.py#L128-L167">滑窗回收源码</a></p>
+    </section>
+
+    <section id="fork-case" class="card card-pad ideal-fork" aria-labelledby="fork-title">
+      <h2 id="fork-title">分叉反例 · A 能继续，B 为什么要重算？</h2>
+      <p>现在允许请求之间复用前缀。A 一直向前走到了第 8 个位置，新请求 B 的输入与 A 共享前 4 个 token，第 5 个却不同。若仍关闭跨请求复用，B 本来就会独立做预填充。</p>
+      <div class="fork-layout">
+        <figure class="fork-example">
+          <figcaption>同一段公共前缀，两个不同的第 5 个 token</figcaption>
+          <div class="fork-tree">
+            <div class="fork-common">
+              <span>公共前缀</span><b>P1 P2 P3 P4</b>
+              <small>Full 已缓存</small><small data-fork-window-state>SWA 已释放</small>
+            </div>
+            <div class="fork-arms">
+              <div><span>A 已走到末尾</span><b>A5 A6 A7 A8</b><small>A 的尾窗仍在</small></div>
+              <div><span>B 从 P4 后分叉</span><b>B5 …</b><small>要用分叉前的窗口</small></div>
+            </div>
+          </div>
+          <div class="fork-controls" role="group" aria-label="选择保留的 SWA 窗口">
+            <button class="tab-btn active" type="button" data-fork-window="tail" aria-pressed="true">只保留 A 的尾窗</button>
+            <button class="tab-btn" type="button" data-fork-window="both" aria-pressed="false">也保留分叉点的窗口</button>
+          </div>
+          <div class="fork-outcome" aria-live="polite" aria-atomic="true">
+            <strong data-fork-hit>B 可直接复用 0 / 4 个公共 token</strong>
+            <p data-fork-explanation>Full 还留着 P1–P4，SWA 只剩 A5–A8。B 在 P4 后分叉，用不上 A 分支的尾窗。示例中没有更早的可恢复位置，B 要从 P1 开始重算公共前缀，再处理 B5。</p>
+          </div>
+        </figure>
+        <aside class="fork-evidence" aria-labelledby="fork-run-title">
+          <h3 id="fork-run-title">Gemma-4 的实验记录</h3>
+          <h4>动态池 + 普通 LRU · 两条输入在中段分叉</h4>
+          <p>回放请求 <code>003</code> 和 <code>006</code> 共享前 <strong>30,067</strong> 个 token，第 30,068 个不同。请求 006 首次入队时，Full 匹配到全部 30,067 个，实际可复用 <strong>0</strong> 个。</p>
+          <p>日志记录了分叉点上游的一次 SWA 淘汰：深度 27,482 的内部节点释放了 1,024 个窗口位置。按入队时的诊断记录，补回这段窗口可使复用长度从 0 升至 <strong>27,482</strong>。其余 2,585 个 token 的差额没有归因给这次淘汰。</p>
+          <p class="fork-source">回放编号 profiling-006 · SWA 淘汰事件 4803。</p>
+          <h4>静态分池 · 另一轮匹配检查</h4>
+          <p>S2 调优静态池的记录里，Full 匹配到 <strong>116,452</strong> 个 token，满足窗口条件的前缀只有 <strong>8</strong> 个。这次记录的是匹配长度，无法将全部差额归因给某一次淘汰。</p>
+          <p class="fork-source"><a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_cache/components/swa.py#L315-L335">SGLang 的前缀窗口匹配规则</a> · <a href="index.html#sec-data">查看各组实测汇总</a></p>
+        </aside>
+      </div>
+      <p class="fork-lesson"><strong>静态分池和动态池都需要检查分叉窗口。</strong> 显存如何分配，会影响哪些页能留下。B 能从哪里接上，则取决于那里的 Full KV 和所需的 SWA 窗口是否都可用。缺窗的代价是重新做前缀计算，之后 B 仍可继续生成。</p>
     </section>
 
     <nav class="page-pager" aria-label="相邻引擎方案">
@@ -92,6 +131,27 @@
       render();
     }
     initIdealWindow(document.querySelector('.ideal-window'));
+    const fork = document.getElementById('fork-case');
+    const windowChoices = fork.querySelectorAll('[data-fork-window]');
+    const explanation = fork.querySelector('[data-fork-explanation]');
+    const tailOnlyExplanation = explanation.textContent;
+    for (const choice of windowChoices) {
+      choice.addEventListener('click', () => {
+        const keepWindow = choice.dataset.forkWindow === 'both';
+        for (const other of windowChoices) {
+          other.setAttribute('aria-pressed', other === choice);
+          other.classList.toggle('active', other === choice);
+        }
+        const windowState = fork.querySelector('[data-fork-window-state]');
+        windowState.classList.toggle('is-kept', keepWindow);
+        windowState.textContent = keepWindow ? 'SWA 已保留' : 'SWA 已释放';
+        fork.querySelector('[data-fork-hit]').textContent =
+          `B 可直接复用 ${keepWindow ? 4 : 0} / 4 个公共 token`;
+        explanation.textContent = keepWindow
+          ? 'P4 处的 Full KV 和所需 SWA 窗口都在，B 可以从 P4 接上，从自己的第一个新 token B5 开始计算。A 仍用自己的尾窗 A5–A8 继续生成。'
+          : tailOnlyExplanation;
+      });
+    }
   </script>
 </body>
 </html>

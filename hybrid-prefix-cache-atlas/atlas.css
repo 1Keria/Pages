@@ -1031,11 +1031,50 @@ h2 {
 .ideal-budget tbody th { background: var(--surface); white-space: normal; }
 .ideal-budget .ideal-sources { margin-top: 10px; font-size: 12px; }
 .ideal-sources a { color: var(--full); }
+.ideal-takeaway a, .ideal-fork a { color: var(--full); }
+.ideal-fork { margin: 16px 0 0; scroll-margin-top: 10rem; }
+.ideal-fork > h2, .fork-evidence h3, .fork-example figcaption { margin: 0; font-size: 18px; font-weight: 700; }
+.ideal-fork p { margin: 6px 0 0; color: var(--text-secondary); }
+.fork-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; margin-top: 16px; }
+.fork-example { margin: 0; }
+.fork-tree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; margin: 16px 0; }
+.fork-common, .fork-arms > div {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.fork-tree b { font-family: var(--mono); }
+.fork-tree small { color: var(--text-secondary); }
+.fork-common [data-fork-window-state] {
+  border: 1px dashed var(--border-strong);
+  border-radius: 3px;
+  padding: 0 4px;
+  background: repeating-linear-gradient(135deg, var(--bg-subtle) 0 5px, var(--border) 5px 6px);
+}
+.fork-common [data-fork-window-state].is-kept { border: 1px solid var(--swa-border); background: var(--swa-soft); }
+.fork-arms { display: grid; gap: 10px; padding-left: 22px; position: relative; }
+.fork-arms::before { content: ''; position: absolute; top: 50%; left: 0; width: 11px; border-top: 2px solid var(--border-strong); }
+.fork-arms > div { position: relative; }
+.fork-arms > div::before { content: ''; position: absolute; left: -13px; width: 12px; height: calc(50% + 7px); border-left: 2px solid var(--border-strong); }
+.fork-arms > div:first-child::before { top: 50%; border-top: 2px solid var(--border-strong); }
+.fork-arms > div:last-child::before { bottom: 50%; border-bottom: 2px solid var(--border-strong); }
+.fork-arms > div:last-child { border-color: var(--swa-border); }
+.fork-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.fork-outcome { border-left: 3px solid var(--swa); margin-top: 10px; padding: 4px 10px; }
+.fork-evidence { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); }
+.fork-evidence h4 { margin: 12px 0 0; }
+.fork-evidence .fork-source { font-size: 12px; }
+.ideal-fork .fork-lesson { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
 @media (max-width: 800px) {
-  .ideal-layout { grid-template-columns: minmax(0, 1fr); }
+  .ideal-layout, .fork-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
-  .ideal-layout .card-pad, .ideal-budget { padding: 12px; }
+  .ideal-layout .card-pad, .ideal-budget, .ideal-fork { padding: 12px; }
+  .fork-common, .fork-arms > div { padding: 6px; }
   .ideal-rail { grid-template-columns: 1fr; gap: 3px; }
   .ideal-tokens { gap: 2px; }
   .ideal-token { min-height: 30px; font-size: 12px; }
