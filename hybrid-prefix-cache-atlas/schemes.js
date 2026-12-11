@@ -7,7 +7,7 @@ const SCHEMES = [
     badge: '共享块池 · 全局 LRU',
     badgeClass: 'full',
     title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
-    phys: 'Full 和 SWA 共用一个显存块池。',
+    phys: 'Full 和 SWA 共用固定大小的显存块。若 6 KiB 的 KV 对齐后占用 8 KiB，剩余 2 KiB 在块归还前无法另用，形成<strong>块内碎片</strong>。',
     logic: '两类普通缓存块按 LRU 混排，闲置最久的块先回收。',
     scope: '图中只画已缓存、当前没有请求占用的普通块。',
     code: ['block_pool.py · get_new_blocks'],
