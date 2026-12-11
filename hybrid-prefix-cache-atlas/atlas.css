@@ -682,8 +682,8 @@ h2 {
 .scheme-detail { grid-column: 1 / -1; }
 .jenga-eviction { margin: 0; scroll-margin-top: 10rem; }
 .jenga-cases { display: grid; gap: 16px; margin: 14px 0; }
-.jenga-cases > .paper-step { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.jenga-cases .jenga-action { margin: 8px 0; color: var(--text); font-weight: 600; }
+.jenga-cases > .paper-step { display: flex; flex-direction: column; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.jenga-cases > .paper-step > p { flex: 1; }
 @container (min-width: 40rem) {
   .jenga-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -708,7 +708,7 @@ h2 {
 }
 .paper-block small { color: var(--text-secondary); }
 .paper-block[data-kind="full"] { background: var(--full-soft); border-color: var(--full-border); }
-.paper-block:is([data-kind="swa"], [data-kind="kept"], [data-kind="image"]) { background: var(--swa-soft); border-color: var(--swa-border); }
+.paper-block:is([data-kind="swa"], [data-kind="kept"]) { background: var(--swa-soft); border-color: var(--swa-border); }
 .paper-block[data-kind="free"] { background: var(--surface); border-style: dashed; }
 .paper-block[data-kind="released"] { background: var(--zombie-soft); border: 1px dashed var(--zombie); }
 .paper-arrow { place-self: center; color: var(--text-muted); }
