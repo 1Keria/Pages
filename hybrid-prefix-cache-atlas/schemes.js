@@ -7,20 +7,28 @@ const SCHEMES = [
     badge: '共享块池 · 全局 LRU',
     badgeClass: 'full',
     title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
-    phys: 'Full 和 SWA 共用固定大小的显存块。若 6 KiB 的 KV 对齐后占用 8 KiB，剩余 2 KiB 在块归还前无法另用，形成<strong>块内碎片</strong>。',
+    phys: 'Full 和 SWA 向同一个块池申请、归还整块。块内因对齐空出的字节，要等整块归还后才能重新分配。',
     physDiagram: `
-      <figure class="fragmentation-diagram">
-        <figcaption>一个物理块 <strong>8 KiB</strong></figcaption>
-        <div class="fragmentation-bar" aria-hidden="true">
-          <span class="fragmentation-used"></span><span class="fragmentation-padding"></span>
+      <figure class="shared-pool-diagram">
+        <figcaption>两类缓存如何共用一个显存池？</figcaption>
+        <div class="pool-requests">
+          <button type="button" data-pool-request="Full">Full 申请一块</button>
+          <button type="button" data-pool-request="SWA">SWA 申请一块</button>
         </div>
-        <div class="fragmentation-labels">
-          <span><b>6 KiB</b> 有效 KV</span>
-          <span><b>2 KiB</b> 块内碎片</span>
+        <div class="pool-join" aria-hidden="true"></div>
+        <div class="pool-frame">
+          <div class="pool-heading"><strong>共享块池 · BlockPool</strong><span>示例 · 每块 8 KiB</span></div>
+          <div class="pool-row"><b>块 1</b><div class="pool-block" data-owner="Full">${poolBlockContents('Full')}</div></div>
+          <div class="pool-row"><b>块 2</b><div class="pool-block" data-owner="SWA">${poolBlockContents('SWA')}</div></div>
+          <div class="pool-row"><b>块 3</b><div class="pool-block" data-owner="free" data-allocatable aria-live="polite" aria-atomic="true">${poolBlockContents('free')}</div></div>
+        </div>
+        <div class="pool-footer">
+          <span><i class="pool-hatch" aria-hidden="true"></i>块内碎片</span>
+          <button type="button" data-pool-release disabled>归还块 3</button>
         </div>
       </figure>`,
     logic: '两类普通缓存块按 LRU 混排，闲置最久的块先回收。',
-    scope: '图中只画已缓存、当前没有请求占用的普通块。',
+    scope: 'LRU 队列示例只画已缓存、当前没有请求占用的普通块。',
     code: ['block_pool.py · get_new_blocks'],
     flaws: [
       '前缀所需的 SWA 块被覆盖后，即使 Full KV 还在，也要回退重算。'
@@ -507,6 +515,27 @@ const SCHEMES = [
   }
 ];
 
+function poolBlockContents(owner) {
+  if (owner === 'free') return '<span>空闲 · Full 或 SWA 均可申请</span>';
+  if (owner === 'Full') return '<span>Full KV · 8 KiB</span>';
+  return '<span>SWA KV · 6 KiB</span><span class="pool-hatch" aria-label="2 KiB 块内碎片">2 KiB</span>';
+}
+
+function initSharedPool(figure) {
+  const block = figure.querySelector('[data-allocatable]');
+  const requests = figure.querySelectorAll('[data-pool-request]');
+  const release = figure.querySelector('[data-pool-release]');
+  function assign(owner) {
+    block.dataset.owner = owner;
+    block.innerHTML = poolBlockContents(owner);
+    const allocated = owner !== 'free';
+    requests.forEach(button => { button.disabled = allocated; });
+    release.disabled = !allocated;
+  }
+  requests.forEach(button => button.addEventListener('click', () => assign(button.dataset.poolRequest)));
+  release.addEventListener('click', () => assign('free'));
+}
+
 function initSchemeGroup(group) {
   const schemes = SCHEMES.filter(s => s.group === group.dataset.schemeGroup);
   group.insertAdjacentHTML('beforeend', `
@@ -582,6 +611,8 @@ function renderSchemePanel(panel, s) {
       <ul>${s.flaws.map(f => `<li>${f}</li>`).join('')}</ul>
     </div>
   `;
+  const sharedPool = panel.querySelector('.shared-pool-diagram');
+  if (sharedPool) initSharedPool(sharedPool);
 }
 
 initSchemeGroup(document.querySelector('[data-scheme-group]'));
