@@ -719,16 +719,57 @@ h2 {
 }
 .lru-allocation strong { display: block; color: var(--text); }
 
-.joint-queue { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.joint-queue li { gap: 3px; border: 2px solid transparent; }
-.joint-queue .is-next { border-color: currentColor; }
-.joint-queue .is-released {
-  background: var(--surface);
-  color: var(--text-secondary);
-  border: 2px dashed var(--border-strong);
+.joint-lru-map { container-type: inline-size; }
+.joint-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
 }
-.joint-queue .is-released strong { text-decoration: line-through; }
-.joint-queue small { min-height: 1.4em; font-size: 12px; font-weight: 600; }
+.joint-merge {
+  width: calc(50% + 6px);
+  height: 12px;
+  margin-inline: auto;
+  border: solid var(--text-muted);
+  border-width: 0 1px 1px;
+}
+.joint-order { text-align: center; font-weight: 700; }
+.joint-order::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 10px;
+  margin: 0 auto 3px;
+  background: var(--text-muted);
+}
+.joint-queue {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.joint-queue li { position: relative; min-width: 0; }
+.joint-queue li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  right: -12px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--text-muted);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.joint-outcome { display: grid; gap: 2px; margin-top: 8px; font-size: 13px; }
+.joint-outcome span { color: var(--text-secondary); }
+@container (max-width: 24rem) {
+  .joint-queue { grid-template-columns: 1fr; }
+  .joint-queue li { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 12px; }
+  .joint-queue li:not(:last-child)::after { inset: auto auto -11px 36px; transform: rotate(135deg); }
+  .joint-outcome { margin-top: 0; }
+}
 
 .shared-pool-diagram {
   margin: 12px 0 0;

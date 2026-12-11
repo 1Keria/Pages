@@ -340,18 +340,28 @@ const SCHEMES = [
     code: ['--radix-eviction-policy joint_lru', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1541-L1585">查看淘汰实现</a>'],
     flaws: ['如果被回收的 SWA 窗口正好在分叉处，新请求即使找到 Full KV，也可能要回退重算。<a href="sglang-ideal.html#fork-case">看分叉示例</a>'],
     drawDiagram: () => `
-      <figure class="lru-example joint-lru-demo">
-        <figcaption>新请求缺 SWA 空间，为什么可能先淘汰 Full？</figcaption>
-        <p>起初这三个候选都可以回收。越靠右，上次使用得越早。</p>
-        <ol class="lru-queue joint-queue" aria-label="候选按上次使用时间从近到远排列">
-          <li class="lru-block" data-attention="Full"><strong>Full C</strong><span>1 分钟前</span><small></small></li>
-          <li class="lru-block" data-attention="SWA"><strong>SWA B</strong><span>3 分钟前</span><small></small></li>
-          <li class="lru-block" data-attention="Full"><strong>Full A</strong><span>5 分钟前</span><small></small></li>
-        </ol>
-        <div class="static-pool-action">
-          <p data-joint-result aria-live="polite" aria-atomic="true"></p>
-          <button type="button" data-joint-step></button>
+      <figure class="lru-example joint-lru-map">
+        <figcaption>两类缓存共用一个淘汰顺序</figcaption>
+        <div class="joint-inputs">
+          <div class="lru-block"><strong>Full KV</strong><span>可回收的分支末端</span></div>
+          <div class="lru-block" data-attention="SWA"><strong>SWA</strong><span>可回收的窗口</span></div>
         </div>
+        <div class="joint-merge" aria-hidden="true"></div>
+        <div class="joint-order">按上次使用时间排序</div>
+        <ol class="joint-queue" aria-label="回收顺序，从最久未用到最近用过">
+          <li>
+            <div class="lru-block"><strong>Full A</strong><span>5 分钟前</span></div>
+            <div class="joint-outcome"><b>先回收 A</b><span>释放末端的 Full KV 和仍在的 SWA 窗口。</span></div>
+          </li>
+          <li>
+            <div class="lru-block" data-attention="SWA"><strong>SWA B</strong><span>3 分钟前</span></div>
+            <div class="joint-outcome"><b>仍缺空间才回收 B</b><span>只释放窗口，保留 B 的 Full KV。</span></div>
+          </li>
+          <li>
+            <div class="lru-block"><strong>Full C</strong><span>1 分钟前</span></div>
+            <div class="joint-outcome"><b>最后才轮到 C</b><span>空间一旦够用，就停止回收。</span></div>
+          </li>
+        </ol>
       </figure>`
   },
   {
@@ -543,34 +553,6 @@ function initDynamicPool(demo) {
   render();
 }
 
-function initJointLru(figure) {
-  const steps = [
-    { message: 'Full A 已经 5 分钟没用，比 SWA B 更久，先选 A。', action: '淘汰 Full A' },
-    { message: 'A 的 Full KV 已回收。这个分支末端如果还有 SWA 窗口，也一起释放。空间够用就停。', action: '如果还缺空间，再淘汰一次' },
-    { message: '接下来轮到 SWA B。只释放 B 的窗口，同一节点的 Full KV 仍在显存里。', action: '重新演示' }
-  ];
-  const candidates = Array.from(figure.querySelectorAll('.lru-block')).reverse();
-  const result = figure.querySelector('[data-joint-result]');
-  const button = figure.querySelector('[data-joint-step]');
-  let step = 0;
-  function render() {
-    candidates.forEach((card, rank) => {
-      const released = rank < step;
-      const next = rank === step && step < steps.length - 1;
-      card.classList.toggle('is-released', released);
-      card.classList.toggle('is-next', next);
-      card.querySelector('small').textContent = released ? '已释放' : next ? '先淘汰' : '';
-    });
-    result.textContent = steps[step].message;
-    button.textContent = steps[step].action;
-  }
-  button.addEventListener('click', () => {
-    step = (step + 1) % steps.length;
-    render();
-  });
-  render();
-}
-
 function schemeControl(scheme, panelId) {
   const label = `<span class="tab-dot" style="background:${scheme.dot}"></span>${scheme.short}`;
   if (panelId && !scheme.file) {
@@ -671,8 +653,6 @@ function renderSchemePanel(panel, s) {
   if (staticPools) initStaticPools(staticPools);
   const dynamicPool = panel.querySelector('.dynamic-pool-demo');
   if (dynamicPool) initDynamicPool(dynamicPool);
-  const jointLru = panel.querySelector('.joint-lru-demo');
-  if (jointLru) initJointLru(jointLru);
 }
 
 const schemeGroup = document.querySelector('[data-scheme-group]');
