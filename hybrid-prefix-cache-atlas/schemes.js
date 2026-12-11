@@ -64,72 +64,40 @@ const SCHEMES = [
     group: 'engine',
     short: 'SGLang 静态分池',
     dot: '#64748b',
-    badge: '固定配比 · 独立 LRU',
+    badge: '启动时定容量',
     badgeClass: '',
-    title: 'SGLang 默认静态分池（Static Pool + Independent LRU）',
-    phys: '启动时按固定比例将 HBM 物理硬切为两个独立显存池（Full Pool 与 Mamba/SWA Pool），边界永久锁死不可互借。',
-    logic: '共享一棵逻辑 UnifiedRadixCache，但 Full 使用可淘汰叶节点最小堆，SWA/Mamba 各自维护独立 UnifiedLRUList；谁缺空间就只淘汰自己池子。',
-    scope: '所有 Hybrid 模型默认模式（未开启 --enable-unified-memory）。',
-    code: ['allocator/swa.py (SWATokenToKVPoolAllocator)', 'allocator/mamba.py (MambaSlotAllocator)', 'unified_radix_cache.py (evict_pool_shortfalls)'],
+    title: 'SGLang 静态分池 · Full 和 SWA 各用自己的显存',
+    phys: '启动时分别为 Full 和 SWA 预留显存，运行中一边的空位无法借给另一边。',
+    logic: 'Full 池满时，回收可淘汰的前缀树叶子，把叶子上各类缓存归还原池。',
+    scope: '图中以 Full + SWA 为例。使用递推状态的模型也可为 Mamba 状态单独建池。',
+    code: ['allocator/swa.py · SWATokenToKVPoolAllocator'],
     flaws: [
-      '严重显存孤岛：Qwen3.8 静态预留 266 个 Mamba 槽（38.3 GB）在 level=2 下仅用 <10%；Gemma-4 默认 ratio=0.8 把 88.9% 显存（36 GB/卡）锁死给 SWA，Full 仅剩 471K tokens。',
-      '端到端尾延迟翻倍：Qwen3.8 静态池 TTFT P90 达 158–160s（统一池仅 64–70s）；Gemma-4 S1 TTFT P90 高达 192s、命中率跌至 25.9%。',
-      '人工调优脆弱：即使 Gemma-4 手工调到 ratio=0.10（S2），SWA 吃紧后仍产生 2,010 次内部墓碑与 36.5% 峰值失效 Full KV，换模型/负载即失效。'
+      '容量配比会影响复用。Gemma-4 实测中，调低 SWA 预留比例后，首 token 延迟 P90 从 192 秒降到 35 秒。'
     ],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="diagRed1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="var(--zombie-soft)"/>
-            <line x1="0" y1="0" x2="0" y2="8" stroke="var(--zombie)" stroke-width="2.5"/>
-          </pattern>
-        </defs>
-        <!-- Layer 1: Logical Tree & Queues -->
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">逻辑淘汰层：同一前缀树，但各组件队列完全隔离</text>
-        <rect x="16" y="34" width="305" height="106" rx="10" fill="var(--full-soft)" stroke="var(--full-border)" stroke-width="1.5"/>
-        <text x="30" y="56" font-size="13" font-weight="700" fill="var(--full)">Full KV 叶节点最小堆</text>
-        <text x="30" y="76" font-size="12" fill="var(--text-secondary)">· 只能从叶子向上整叶删除</text>
-        <text x="30" y="95" font-size="12" fill="var(--text-secondary)">· 按 last_access_time (LRU) 排序</text>
-        <text x="30" y="114" font-size="12" fill="var(--zombie)" font-weight="600">· Full 池太小 → 高频驱逐长上下文</text>
-
-        <rect x="359" y="34" width="305" height="106" rx="10" fill="var(--swa-soft)" stroke="var(--swa-border)" stroke-width="1.5"/>
-        <text x="373" y="56" font-size="13" font-weight="700" fill="var(--swa)">Aux 独立 LRU 链表（SWA / Mamba）</text>
-        <text x="373" y="76" font-size="12" fill="var(--text-secondary)">· 独立 UnifiedLRUList，含内部节点</text>
-        <text x="373" y="95" font-size="12" fill="var(--text-secondary)">· 可单独置 None（制造内部墓碑）</text>
-        <text x="373" y="114" font-size="12" fill="var(--tomb)" font-weight="600">· 不与 Full 比较价值，也不联动回收</text>
-
-        <line x1="168" y1="140" x2="168" y2="178" stroke="var(--full)" stroke-width="2" stroke-dasharray="4 3"/>
-        <line x1="511" y1="140" x2="511" y2="178" stroke="var(--swa)" stroke-width="2" stroke-dasharray="4 3"/>
-
-        <!-- Layer 2: Physical HBM -->
-        <text x="16" y="174" font-size="12" font-weight="700" fill="var(--text-muted)">物理显存层：启动时按静态比例硬切（以 Gemma-4 默认 ratio=0.8 为例，40.5 GB/卡）</text>
-        <rect x="16" y="188" width="648" height="84" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
-        <!-- Full static region (11.1%) -->
-        <rect x="18" y="190" width="96" height="80" rx="8" fill="var(--full)"/>
-        <text x="66" y="222" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">Full 11%</text>
-        <text x="66" y="240" text-anchor="middle" font-size="11" fill="#dbeafe">4.5 GB 爆满</text>
-        <text x="66" y="256" text-anchor="middle" font-size="10.5" fill="#fff">471K tok</text>
-
-        <!-- Hard wall -->
-        <line x1="116" y1="180" x2="116" y2="282" stroke="var(--zombie)" stroke-width="4"/>
-        <rect x="122" y="196" width="112" height="22" rx="5" fill="var(--zombie)"/>
-        <text x="178" y="211" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">硬边界锁死不可借</text>
-
-        <!-- SWA used (16% of 89%) -->
-        <rect x="118" y="224" width="90" height="46" rx="6" fill="var(--swa)"/>
-        <text x="163" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">SWA 实占</text>
-        <text x="163" y="260" text-anchor="middle" font-size="11" fill="#ccfbf1">~61K (16%)</text>
-
-        <!-- SWA idle waste -->
-        <rect x="214" y="194" width="444" height="72" rx="7" fill="none" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="6 4"/>
-        <text x="436" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text-muted)">闲置浪费的静态 Aux 预留空间（~30 GB/卡 · 利用率仅 10%–16%）</text>
-        <text x="436" y="248" text-anchor="middle" font-size="12" fill="var(--text-muted)">Full 池极度饥饿频繁换出，但无法借用右侧 1 字节显存</text>
-
-        <!-- Bottom summary -->
-        <rect x="16" y="288" width="648" height="32" rx="8" fill="var(--zombie-soft)" stroke="var(--zombie-border)"/>
-        <text x="340" y="308" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--zombie)">实测结果：Gemma-4 S1 命中率仅 25.9%（TTFT P90 192s）；Qwen3.8 G1-L2 TTFT P90 达 158s</text>
-      </svg>
-    `
+      <figure class="static-pools">
+        <figcaption>Full 池满了，SWA 池还有空位，怎么办？</figcaption>
+        <p class="static-demand">新请求各需 1 个 Full 块和 1 个 SWA 块。下图的格子表示各池的槽位。</p>
+        <div class="static-banks">
+          <section class="static-bank" data-bank="full" aria-label="全局注意力专用池">
+            <h4>Full 专用池</h4>
+            <p>2 个槽位 · 已满</p>
+            <div class="static-slot">在用前缀</div>
+            <div class="static-slot" data-full-victim>旧前缀（可淘汰）</div>
+          </section>
+          <section class="static-bank" data-bank="swa" aria-label="滑窗注意力专用池">
+            <h4>SWA 专用池</h4>
+            <p data-swa-count>3 个槽位 · 空闲 2 个</p>
+            <div class="static-slot">在用滑窗</div>
+            <div class="static-slot is-free" data-swa-target>空位</div>
+            <div class="static-slot is-free">空位</div>
+          </section>
+        </div>
+        <div class="static-pool-action">
+          <button type="button" data-static-step>分配给新请求</button>
+          <p aria-live="polite" data-static-result>两个空位都属于 SWA。Full 得先腾出自己的槽位。</p>
+        </div>
+      </figure>`
   },
   {
     id: 'jenga',
@@ -536,6 +504,28 @@ function initSharedPool(figure) {
   release.addEventListener('click', () => assign('free'));
 }
 
+function initStaticPools(figure) {
+  const step = figure.querySelector('[data-static-step]');
+  const full = figure.querySelector('[data-full-victim]');
+  const swa = figure.querySelector('[data-swa-target]');
+  const result = figure.querySelector('[data-static-result]');
+  const count = figure.querySelector('[data-swa-count]');
+  let allocated = false;
+  step.addEventListener('click', () => {
+    allocated = !allocated;
+    full.textContent = allocated ? '新请求 · Full' : '旧前缀（可淘汰）';
+    swa.textContent = allocated ? '新请求 · SWA' : '空位';
+    swa.classList.toggle('is-free', !allocated);
+    full.classList.toggle('is-new', allocated);
+    swa.classList.toggle('is-new', allocated);
+    count.textContent = allocated ? '3 个槽位 · 空闲 1 个' : '3 个槽位 · 空闲 2 个';
+    result.textContent = allocated
+      ? 'Full 淘汰了旧前缀，SWA 用了一个空位。两个池的容量都没变。'
+      : '两个空位都属于 SWA。Full 得先腾出自己的槽位。';
+    step.textContent = allocated ? '还原示例' : '分配给新请求';
+  });
+}
+
 function initSchemeGroup(group) {
   const schemes = SCHEMES.filter(s => s.group === group.dataset.schemeGroup);
   group.insertAdjacentHTML('beforeend', `
@@ -577,8 +567,16 @@ function initSchemeGroup(group) {
     });
     renderSchemePanel(panel, scheme);
   }
-  buttons.forEach((button, i) => button.addEventListener('click', () => selectScheme(schemes[i])));
-  selectScheme(schemes.find(s => s.id === group.dataset.initialScheme) || schemes[0]);
+  const url = new URL(window.location.href);
+  buttons.forEach((button, i) => button.addEventListener('click', () => {
+    selectScheme(schemes[i]);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      url.searchParams.set('scheme', schemes[i].id);
+      window.history.replaceState(null, '', url);
+    }
+  }));
+  const requested = schemes.find(s => s.id === url.searchParams.get('scheme'));
+  selectScheme(requested || schemes.find(s => s.id === group.dataset.initialScheme) || schemes[0]);
 }
 
 function renderSchemePanel(panel, s) {
@@ -612,6 +610,8 @@ function renderSchemePanel(panel, s) {
   `;
   const sharedPool = panel.querySelector('.shared-pool-diagram');
   if (sharedPool) initSharedPool(sharedPool);
+  const staticPools = panel.querySelector('.static-pools');
+  if (staticPools) initStaticPools(staticPools);
 }
 
 initSchemeGroup(document.querySelector('[data-scheme-group]'));

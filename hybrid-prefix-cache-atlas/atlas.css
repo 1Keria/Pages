@@ -669,8 +669,8 @@ h2 {
   font-size: 12px;
   color: var(--text-muted);
 }
-.arch-layout[data-active-scheme="vllm_v1"] .diagram-stage { justify-content: flex-start; }
-.arch-layout[data-active-scheme="vllm_v1"] .scheme-legend { display: none; }
+.arch-layout:is([data-active-scheme="vllm_v1"], [data-active-scheme="sglang_static"]) .diagram-stage { justify-content: flex-start; }
+.arch-layout:is([data-active-scheme="vllm_v1"], [data-active-scheme="sglang_static"]) .scheme-legend { display: none; }
 .lru-example {
   margin: 14px 0 0;
   padding: clamp(12px, 2vw, 24px);
@@ -809,6 +809,61 @@ h2 {
   border: 1px solid var(--tomb-border);
   border-radius: 2px;
 }
+
+.static-pools {
+  margin: 12px 0 0;
+  padding: clamp(12px, 2vw, 22px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.static-pools figcaption { font-size: 1.1rem; font-weight: 700; }
+.static-pools .static-demand { margin: 5px 0 16px; color: var(--text-secondary); }
+.static-banks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(6px, 1.4vw, 16px);
+}
+.static-bank {
+  --bank-color: var(--full);
+  --bank-fill: var(--full-soft);
+  --bank-border: var(--full-border);
+  margin: 0;
+  padding: clamp(7px, 1.2vw, 14px);
+  border: 1px solid var(--bank-border);
+  border-top: 3px solid var(--bank-color);
+  border-radius: var(--radius-sm);
+}
+.static-bank[data-bank="swa"] {
+  --bank-color: var(--swa);
+  --bank-fill: var(--swa-soft);
+  --bank-border: var(--swa-border);
+}
+.static-bank h4 { margin: 0; font-size: 15px; }
+.static-bank p { margin: 0 0 9px; color: var(--text-secondary); font-size: 12px; }
+.static-slot {
+  margin-top: 5px;
+  padding: 6px 3px;
+  background: var(--bank-fill);
+  border: 1px solid var(--bank-border);
+  border-radius: 5px;
+  text-align: center;
+  font-size: 13px;
+}
+.static-slot.is-free { border: 1px dashed var(--border-strong); background: var(--bg-subtle); color: var(--text-secondary); }
+.static-slot.is-new { border-color: var(--bank-color); font-weight: 700; }
+.static-pool-action { margin-top: 14px; }
+.static-pool-action button {
+  padding: 7px 14px;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.static-pool-action p { margin: 8px 0 0; color: var(--text-secondary); }
 
 .info-stack {
   display: flex;
