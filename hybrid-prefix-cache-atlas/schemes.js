@@ -94,111 +94,40 @@ const SCHEMES = [
   {
     id: 'jenga',
     group: 'papers',
-    short: 'Jenga 两级 LCM',
+    short: 'Jenga 两级分页',
     dot: '#d97706',
-    badge: 'LCM 两级页表 · 三接口前缀缓存',
+    badge: '按大页共享显存',
     badgeClass: 'tomb',
-    title: 'Jenga（LCM 两级分配器 + page-layer 布局 + 三接口前缀缓存）',
-    phys: '提出两级内存分配器：底层按各层小页尺寸的最小公倍数（LCM）划分全局 Large Page（如 LCM(256, 384)=768B；Jamba 最大 84×），各层定制分配器再切分为 Small Page；将物理布局由 layer-page 翻转为 page-layer，使每个小页连续且零 CUDA Kernel 改动，并配合 Request-Aware 绑定抑制大页内部碎片（Ministral KV 浪费率由 38.2% 降至 0.04%）。',
-    logic: '抽象 LayerSupportsPrefixCache 三接口：① update_last_access() 对同请求跨层赋统一时间戳（SWA 只更新滑窗内 token，窗外优先淘汰）；② set_prefix_length() 在同时间戳下按前缀长度对齐尾端淘汰；③ get_possible_prefix() 求各层合法命中前缀交集（Mamba 固定每 512 token 存一次）。大页按内部小页 max 时间戳 LRU 回收，按 5 步优先级分配（本请求空小页 → 空大页 → 驱逐大页 → 借空小页 → 兜底驱逐本类型小页）。',
-    scope: 'SWA / Mamba / VLM 视觉缓存 / 投机解码多模型（论文原型基于 vLLM v0.6.3/0.6.4，~4,000 行 Python，均提速 1.80×；注：vLLM v1 后来未沿用两级 LCM 大页，改回调整 block_size 对齐单页大小）。',
-    code: ['arXiv:2503.18292 (§4 LCM Allocator + page-layer)', '§5.1-5.3 LayerSupportsPrefixCache (3 APIs)', '§5.4 5-Step LCM Page Table Eviction'],
-    flaws: [
-      '单类型大页 + Step 5 兜底仍遗留失效滞留 Full KV：每个 Large Page 仅切分给单一层类型；当 Aux 吃紧触发 Step 3（驱逐某大页）或 Step 5（驱逐本类型小页）时，不会级联回收失去可达性的配对 Full KV 小页。',
-      '时间戳对齐未建模极端字节不对称：§5.1 以“每大页 1 小页”简化模型推导均衡淘汰，未将 10×（SWA）或 2,349×（Mamba）的显存占用代价 ΔB 引入跨层比价。',
-      'Mamba 仅做固定 512 步长且缺乏前缀树拓扑感知：不感知前缀树分叉点与扇出（fan-out），无法区分高复用枢纽与一次性叶子（论文亦明确留待结合 Marconi 等算法改进）。',
-      '前缀缓存评测负载偏“整篇文档末尾多问”（arXiv-QA）：共享前缀均位于文章尾部，提前删窗外 SWA 总能受益；但在多轮 Agent 中段频繁分叉场景下，提前删窗外 SWA 与跨层不对称淘汰耦合会被放大。'
-    ],
+    title: 'Jenga · 共享大页，每种缓存按自己的尺寸切小页',
+    phys: '大页取各类小页字节数的最小公倍数，一次只交给一种缓存。按任一种尺寸切分都没有零头，切出的小页仍可能空着。',
+    logic: '整页淘汰时，看每张大页内最近的一次访问，最久没用的先回收。拿不到整页时，优先借同类型的空小页，最后才淘汰同类型的小页。',
+    scope: '论文讨论图文 KV、滑窗和 Mamba 状态。一次前缀复用能接到哪里，取决于所有层都能命中的最远位置。',
+    code: ['<a href="https://arxiv.org/html/2503.18292v1#S4.SS1">论文 §4.1 · 两级分页</a>', '<a href="https://arxiv.org/html/2503.18292v1#S5.SS4">§5.4 · 淘汰顺序</a>'],
+    flaws: ['只要还有一个图像小页正在使用，其余空位就只能留给图像缓存。Jenga 尽量把同一请求的小页放在一起，让整张大页更容易腾空。'],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id="diagRedJenga" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="8" height="8" fill="#ef4444"/>
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#991b1b" stroke-width="3"/>
-          </pattern>
-        </defs>
-
-        <!-- Top-left: Two-level LCM + page-layer -->
-        <text x="16" y="20" font-size="11.5" font-weight="700" fill="var(--text-muted)">§4 两级 LCM 分配器 + page-layer 连续布局</text>
-        <rect x="16" y="28" width="322" height="128" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
-
-        <!-- Large Pages -->
-        <rect x="26" y="38" width="102" height="26" rx="6" fill="var(--swa)" />
-        <text x="77" y="55" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Large P0 (768)</text>
-        <rect x="134" y="38" width="102" height="26" rx="6" fill="var(--full)" />
-        <text x="185" y="55" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Large P1 (768)</text>
-        <rect x="242" y="38" width="86" height="26" rx="6" fill="var(--surface)" stroke="var(--border-strong)" stroke-dasharray="4 3"/>
-        <text x="285" y="55" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-muted)">Free P2</text>
-
-        <!-- Small pages under P0 (3 x 256) -->
-        <rect x="26" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
-        <text x="42" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
-        <rect x="61" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
-        <text x="77" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
-        <rect x="96" y="72" width="32" height="24" rx="4" fill="var(--swa-soft)" stroke="var(--swa)" stroke-width="1.3"/>
-        <text x="112" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--swa)">256</text>
-
-        <!-- Small pages under P1 (2 x 384) -->
-        <rect x="134" y="72" width="49" height="24" rx="4" fill="var(--full-soft)" stroke="var(--full)" stroke-width="1.3"/>
-        <text x="158.5" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--full)">384</text>
-        <rect x="187" y="72" width="49" height="24" rx="4" fill="var(--full-soft)" stroke="var(--full)" stroke-width="1.3"/>
-        <text x="211.5" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--full)">384</text>
-
-        <!-- Request-aware tag -->
-        <rect x="242" y="72" width="86" height="24" rx="4" fill="var(--good-soft)" stroke="var(--good)"/>
-        <text x="285" y="88" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--good)">Req-Aware 绑定</text>
-
-        <!-- page-layer summary inside box -->
-        <rect x="26" y="104" width="302" height="44" rx="6" fill="var(--surface)" stroke="var(--border)"/>
-        <text x="36" y="121" font-size="10.5" font-weight="700" fill="var(--text)">page-layer：先分页再分层 · 零 CUDA Kernel 改动</text>
-        <text x="36" y="139" font-size="10.5" fill="var(--text-secondary)" class="mono">ptr + page_size_exec + pageid_exec → 复用 Kernel</text>
-
-        <!-- Top-right: Prefix-Subset Evictor 3 APIs + 5 steps -->
-        <text x="350" y="20" font-size="11.5" font-weight="700" fill="var(--text-muted)">§5 Prefix-Subset Evictor（三接口 + 5 步回收）</text>
-        <rect x="350" y="28" width="314" height="128" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.5"/>
-
-        <rect x="360" y="38" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
-        <text x="368" y="53" font-size="10.5" font-weight="700" fill="var(--full)" class="mono">update_last_access()</text>
-        <text x="506" y="53" font-size="10.5" fill="var(--text-secondary)">统一时间 · SWA 跳窗外</text>
-
-        <rect x="360" y="64" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
-        <text x="368" y="79" font-size="10.5" font-weight="700" fill="var(--linear)" class="mono">set_prefix_length()</text>
-        <text x="506" y="79" font-size="10.5" fill="var(--text-secondary)">同时间按长度对齐淘汰</text>
-
-        <rect x="360" y="90" width="294" height="22" rx="5" fill="var(--surface)" stroke="var(--border)"/>
-        <text x="368" y="105" font-size="10.5" font-weight="700" fill="var(--swa)" class="mono">get_possible_prefix()</text>
-        <text x="506" y="105" font-size="10.5" fill="var(--text-secondary)">各层合法前缀求交集</text>
-
-        <rect x="360" y="118" width="294" height="28" rx="5" fill="var(--bg-subtle)" stroke="var(--tomb)"/>
-        <text x="507" y="136" text-anchor="middle" font-size="10" font-weight="700" fill="var(--tomb)">§5.4: 本Req空小页→空大页→LRU大页→借小页→兜底小页</text>
-
-        <!-- Middle: Single-type Large Page slab coupling gap -->
-        <text x="16" y="175" font-size="11.5" font-weight="700" fill="var(--text-muted)">跨层盲区：每个 LCM 大页只切给单一层类型，驱逐 Aux 大页/小页时不级联清理配对 Full KV</text>
-        <rect x="16" y="184" width="648" height="54" rx="9" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-
-        <rect x="22" y="190" width="182" height="42" rx="7" fill="var(--tomb-soft)" stroke="var(--tomb)" stroke-width="1.6" stroke-dasharray="5 3"/>
-        <text x="113" y="208" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--tomb)">Aux 大页 (SWA/Mamba)</text>
-        <text x="113" y="224" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Step 3 / Step 5 触发驱逐</text>
-
-        <path d="M 208 211 L 264 211" stroke="var(--zombie)" stroke-width="2" stroke-dasharray="4 2"/>
-        <polygon points="268,211 260,206 260,216" fill="var(--zombie)"/>
-        <text x="236" y="203" text-anchor="middle" font-size="10" font-weight="700" fill="var(--zombie)">✗ 不联动</text>
-
-        <rect x="272" y="190" width="188" height="42" rx="7" fill="url(#diagRedJenga)" stroke="var(--zombie)" stroke-width="1.5"/>
-        <rect x="284" y="199" width="164" height="24" rx="5" fill="rgba(15,23,42,0.78)"/>
-        <text x="366" y="215" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">滞留 Full 大页 → 失效 KV</text>
-
-        <rect x="468" y="190" width="190" height="42" rx="7" fill="var(--full)"/>
-        <text x="563" y="208" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">有效 Full 大页</text>
-        <text x="563" y="224" text-anchor="middle" font-size="10.5" fill="#dbeafe">无 ΔB 比价 · 无树扇出感知</text>
-
-        <!-- Bottom comparison summary -->
-        <rect x="16" y="250" width="648" height="68" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb)"/>
-        <text x="30" y="272" font-size="12.5" font-weight="700" fill="var(--tomb)">定位对照：Jenga 攻克了异构物理碎片（浪费 38.2% → 0.04%，均提速 1.80×），但逻辑耦合仍留盲区</text>
-        <text x="30" y="292" font-size="11.5" fill="var(--text)">1. 大页单类型切分 + 纯时间戳无 ΔB 权重 → 面对 10×/2,349× 极端体积不对称与中段分叉仍遗留失效 KV 且缺扇出保护。</text>
-        <text x="30" y="309" font-size="11.5" fill="var(--text)">2. 生产版 vLLM v1 后来弃用两级 LCM 大页，改回调整 block_size 对齐单页大小（即 Jenga §4.4 所评 MAX 路线）。</text>
-      </svg>
-    `
+      <figure class="lru-example paper-map">
+        <figcaption>同一张 768 B 大页，怎样从图像 KV 转给文本 KV？</figcaption>
+        <p>页尺寸取自论文图 6。三行画的是同一段显存。</p>
+        <div class="paper-step">
+          <h4>图像 KV 占着两个小页，空位仍归图像用</h4>
+          <div class="jenga-page">
+            <span class="paper-block" data-kind="image"><b>256 B</b><small>图像 KV</small></span>
+            <span class="paper-block" data-kind="image"><b>256 B</b><small>图像 KV</small></span>
+            <span class="paper-block" data-kind="free"><b>256 B</b><small>空闲</small></span>
+          </div>
+        </div>
+        <div class="paper-step">
+          <h4>图像小页全部释放，整页归还</h4>
+          <div class="jenga-page"><span class="paper-block" data-kind="free">空闲大页 · 768 B</span></div>
+        </div>
+        <div class="paper-step">
+          <h4>改分给文本 KV</h4>
+          <div class="jenga-page">
+            <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
+            <span class="paper-block" data-kind="full"><b>384 B</b><small>文本 KV</small></span>
+          </div>
+        </div>
+      </figure>`
   },
   {
     id: 'sglang_unified_lru',
@@ -269,62 +198,37 @@ const SCHEMES = [
   {
     id: 'sglang_state_cost',
     group: 'papers',
-    short: 'FlashStates (state_cost)',
+    short: 'FlashStates 检查点',
     dot: '#7c3aed',
-    badge: '仅 Linear 单池 · 忽略扇出与字节比',
+    badge: '按重算代价保留状态',
     badgeClass: 'linear',
-    title: 'FlashStates · 以 SGLang 的 state_cost 策略为例',
-    phys: '物理层可搭配静态池或 ChainAllocator；外层 _reclaim() 依然是写死的 [short, FULL, STATE] 顺序。',
-    logic: '仅挂在 MambaComponent 内部：用 min-heap 按 priority = watermark_stamp + restore_cost(prev_ckpt → v) 排序，保留重算跨度大的 Mamba 节点；Full KV 仍退回普通 LRU，SWA 完全不生效。',
-    scope: '仅 Linear / Mamba / GDN / KDA 模型有效（SWA 模型开启后自动退化为普通 LRU）。',
-    code: ['evict_policy.py#L85-L119 (StateCostStrategy)', 'unified_cache/components/mamba.py#L682-L784 (_cost_pop)', 'unified_radix_cache.py#L1041-L1055 (外层仍按池硬砍)'],
-    flaws: [
-      '无子树扇出（Fan-out）感知：按单链跨度算 restore_cost，在 Qwen3.8 G4-L3 上误删深度 33.8K 的高共享分支 Mamba 节点，6 秒和 17 秒后连坑两条子请求（命中归零）。',
-      '无显存分母 ΔB 且无法跨池比价：只管 Mamba 单池，无法权衡“删 1 个 147 MB 共享 Mamba 节点 vs 删旁边冷掉的 2,349 个 Full KV token”。',
-      '无法迁移到 SWA：SWA 是变长节点 + 连续 W 窗口语义（删中段代价≈0、删尾窗代价=整链），FlashStates 的等大单点检查点假设在 SWA 上根本不成立。',
-      '同样不联动收割失效 Full KV：G4-L3 仍出现 508–608 次内部墓碑与 11.07%（131K tokens）峰值失效 KV。'
-    ],
+    title: 'FlashStates · 保留哪些检查点，能省下更多重算？',
+    phys: '即使一轮对话结束在 KV 块中间，FlashStates 也能把当时的递推状态存成检查点。下次从这里继续，需要同时找到检查点和对应的注意力 KV。',
+    logic: '论文用上次使用时记下的基准分，加上「预计重算时间 ÷ 实际能腾出的块数」，先回收总分最低的候选。其他请求仍在用的共享块会保留。',
+    scope: '论文面向同时使用注意力 KV 和递推状态的模型。SGLang 的 state_cost 只给递推检查点打分，Full KV 单独按 LRU 排序。',
+    code: ['<a href="https://github.com/FutureMLS-Lab/FlashStates/blob/e3ff1fdb46e560ef1b1755662727ae2f1e83b23a/docs/FlashStates_Release.pdf">FlashStates 论文 §3–4</a>', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_cache/components/mamba.py#L682-L759">SGLang 检查点评分</a>'],
+    flaws: ['丢掉检查点后，即使这段前缀的 Full KV 还在，也要从更早的可用检查点往前算。整条路径都没有检查点时，就从头重算。'],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">FlashStates (state_cost) 逻辑结构：仅优化 Linear 单池内部，外层与 Full/SWA 完全割裂</text>
-
-        <!-- Outer Reclaim Box -->
-        <rect x="16" y="34" width="648" height="44" rx="8" fill="var(--bg-subtle)" stroke="var(--border-strong)"/>
-        <text x="340" y="61" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">外层 _reclaim() 仍是硬编码顺序：short → FULL → STATE（Mamba 缺槽必先砍 Mamba，不与 Full 比价）</text>
-
-        <!-- Left: Full Pool -->
-        <rect x="16" y="92" width="198" height="140" rx="10" fill="var(--full-soft)" stroke="var(--full-border)"/>
-        <text x="30" y="114" font-size="13" font-weight="700" fill="var(--full)">Full KV（未接入）</text>
-        <text x="30" y="136" font-size="12" fill="var(--text-secondary)">· 退回普通叶节点 LRU</text>
-        <text x="30" y="156" font-size="12" fill="var(--text-secondary)">· 与 Mamba 无统一标尺</text>
-        <text x="30" y="176" font-size="12" fill="var(--zombie)" font-weight="600">· Mamba 被删后遗留</text>
-        <text x="30" y="194" font-size="12" fill="var(--zombie)" font-weight="600">  131K 失效 Full KV</text>
-        <text x="30" y="218" font-size="11" fill="var(--text-muted)" class="mono">get_priority = last_access</text>
-
-        <!-- Middle: Mamba StateCost -->
-        <rect x="228" y="92" width="244" height="140" rx="10" fill="var(--linear-soft)" stroke="var(--linear)" stroke-width="2"/>
-        <text x="242" y="114" font-size="13" font-weight="800" fill="var(--linear)">Mamba / GDN（state_cost）</text>
-        <text x="242" y="135" font-size="11.5" fill="var(--text)" class="mono">score = stamp + cost(prev→v)</text>
-        <text x="242" y="156" font-size="12" fill="var(--text-secondary)">· 假设所有槽等大（无分母 ΔB）</text>
-        <text x="242" y="175" font-size="12" fill="var(--zombie)" font-weight="700">· 盲区：fanout 永远按 1 算！</text>
-        <text x="242" y="194" font-size="12" fill="var(--text)">  → 误删 33.8K 共享分支节点</text>
-        <text x="242" y="214" font-size="12" fill="var(--zombie)">  → 6s / 17s 后连坑两条子请求</text>
-
-        <!-- Right: SWA Pool -->
-        <rect x="486" y="92" width="178" height="140" rx="10" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
-        <text x="500" y="114" font-size="13" font-weight="700" fill="var(--text-muted)">SWA 窗口（不支持）</text>
-        <text x="500" y="138" font-size="12" fill="var(--text-muted)">· 代码未挂载</text>
-        <text x="500" y="158" font-size="12" fill="var(--text-muted)">· 节点变长（缺 ΔB）</text>
-        <text x="500" y="178" font-size="12" fill="var(--text-muted)">· 连续 W 窗语义不兼容</text>
-        <text x="500" y="202" font-size="12" fill="var(--zombie)" font-weight="600">→ 退回 S3 恶性循环</text>
-
-        <!-- Bottom comparison -->
-        <rect x="16" y="248" width="648" height="70" rx="10" fill="var(--tomb-soft)" stroke="var(--tomb-border)"/>
-        <text x="32" y="271" font-size="13" font-weight="700" fill="var(--tomb)">Qwen3.8-27B 实测表现：比 unified_lru 好，但未根治跨 Cache 耦合问题</text>
-        <text x="32" y="292" font-size="12" fill="var(--text)">· G4-L3 是 Qwen3.8 最强基线（TTFT P90 64.3s），但 EVICTED_TOMBSTONE 仍占失配 76.2%（112K tok）。</text>
-        <text x="32" y="309" font-size="12" fill="var(--text)">· 6 次 Ghost Regret 全都是 was_leaf=False 的内部共享节点被 state_cost 误删所致。</text>
-      </svg>
-    `
+      <figure class="lru-example paper-map">
+        <figcaption>同样是 A 和 B，为什么会选中不同的淘汰对象？</figcaption>
+        <p>假设 A、B 位于不同分支，都可回收且上次使用时的基准分相同。重算 A 需 8 ms，重算 B 需 6 ms。</p>
+        <div class="paper-step">
+          <h4>FlashStates 论文 · 比较每释放一块要付出多少重算</h4>
+          <div class="paper-pair">
+            <div class="paper-block" data-kind="released"><strong>A · 先淘汰</strong><span>8 ms ÷ 4 块 = 2 ms/块</span></div>
+            <div class="paper-block" data-kind="kept"><strong>B · 保留</strong><span>6 ms ÷ 1 块 = 6 ms/块</span></div>
+          </div>
+          <p>A 的检查点和仅由 A 占用的 KV 合计腾出 4 块。其他前缀还需用的共享 KV 会留下。</p>
+        </div>
+        <div class="paper-step">
+          <h4>SGLang state_cost · 比较恢复递推检查点的耗时</h4>
+          <div class="paper-pair">
+            <div class="paper-block" data-kind="kept"><strong>A · 保留</strong><span>重算 8 ms</span></div>
+            <div class="paper-block" data-kind="released"><strong>B · 先淘汰</strong><span>重算 6 ms</span></div>
+          </div>
+          <p>若新请求要从 B 接着算，就从 B 所在分支上更早的可用检查点重算到 B。</p>
+        </div>
+      </figure>`
   },
   {
     id: 'sglang_joint_lru',
@@ -388,53 +292,35 @@ const SCHEMES = [
     group: 'papers',
     short: 'DeepSeek V4.1 特化',
     dot: '#059669',
-    badge: '下标强绑定 + Bounded Replay',
+    badge: '编码器短窗重放',
     badgeClass: 'good',
-    title: '对照：DeepSeek V4 / V4.1 架构特化路径（非通用解法）',
-    phys: '压缩池（c4 / c128 / Indexer）不独立做 LRU，而是用 slot = full_loc // ratio 与主 KV 页下标强绑定、同生共死。',
-    logic: '针对其极短滑窗 SWA（W = 128 tokens），vLLM 与 SGLang 均直接关闭 SWA 的 prefix caching，改用 per-request ring + Bounded Replay（命中长前缀后只重算最后 128 个 token 恢复 SWA）。',
-    scope: '仅依赖极短滑窗（W=128）且无长程递推状态的特定模型架构。',
-    code: ['vllm: SlidingWindowManager.Params(bounded_replay=True)', 'sglang: deepseek_v4_memory_pool.py', 'sglang: dsv41_request_window.py'],
-    flaws: [
-      '为何不能取代通用 Hybrid 缓存管理？① 对于 Linear / GDN / KDA / Mamba，递推状态无法靠 Bounded Replay 局部恢复，缺失锚点必须退回到上一个检查点甚至 token 0 重算！',
-      '② 对于大窗口高占比 SWA（如 Gemma-4 W=1024 且 25 层 SWA，或 Gemma-2 / Llama-4 W=4096–8192），多层的感受野扩张 R = 1 + L(W - 1) 使无损重放代价极高，不能像 W=128 那样忽略。',
-      '这也说明：工业界正在用不同特化补丁绕开问题，而通用异构前缀缓存的耦合淘汰问题仍是真正的底层缺口。'
-    ],
+    title: 'DeepSeek V4.1 · 复用前缀，为新请求重建 SWA 窗口',
+    phys: '主 KV 和索引键放在共享前缀缓存里。每个请求槽另有自己的环形缓冲区，保存当前请求最近的 SWA 数据。',
+    logic: '生成向前推进时，新位置循环使用旧窗口槽位。新请求命中前缀后，重算末尾最多 128 个 token，把自己的窗口补齐。',
+    scope: '图中采用 SGLang 的 DeepSeek V4.1 编码器重放模式。所引版本中这是实验选项，需要显式开启。',
+    code: ['--enable-encoder-swa-bounded-replay', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/arg_groups/fields/exec_.py#L215-L219">开关与缓存范围</a>', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/model_executor/encoder_swa_replay.py#L21-L42">尾部重放规则</a>'],
+    flaws: ['省下为历史前缀常驻 SWA 窗口的显存。代价是新请求即使命中长前缀，也需要计算一段已见过的输入。'],
     drawDiagram: () => `
-      <svg viewBox="0 0 680 330" xmlns="http://www.w3.org/2000/svg">
-        <text x="16" y="22" font-size="12" font-weight="700" fill="var(--text-muted)">DeepSeek V4 / V4.1 如何绕开跨池错位，以及为什么不能推广到主流 Linear / 长窗 SWA</text>
-
-        <!-- Top: DSV4.1 mechanism -->
-        <rect x="16" y="36" width="312" height="128" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
-        <text x="32" y="60" font-size="13" font-weight="800" fill="var(--good)">① 压缩池下标强绑定（无独立 LRU）</text>
-        <text x="32" y="84" font-size="12" fill="var(--text)">主 KV 页 index = loc</text>
-        <text x="32" y="104" font-size="12" fill="var(--text)" class="mono">c4_slot   = loc // 4</text>
-        <text x="32" y="122" font-size="12" fill="var(--text)" class="mono">c128_slot = loc // 128</text>
-        <text x="32" y="146" font-size="12" fill="var(--text-secondary)">与主 KV 同分配、同淘汰，不会失步</text>
-
-        <rect x="352" y="36" width="312" height="128" rx="10" fill="var(--good-soft)" stroke="var(--good)" stroke-width="1.5"/>
-        <text x="368" y="60" font-size="13" font-weight="800" fill="var(--good)">② 超短 SWA (W=128) → Bounded Replay</text>
-        <text x="368" y="84" font-size="12" fill="var(--text)">SWA 退出 Prefix Cache，不持久化</text>
-        <text x="368" y="105" font-size="12" fill="var(--text)">复用长前缀后只重跑末尾 128 tokens</text>
-        <text x="368" y="126" font-size="12" fill="var(--text)">即可重建 SWA 状态（重算代价极小）</text>
-        <text x="368" y="148" font-size="11.5" fill="var(--good)" font-weight="700">✓ 架构特化绕过了 W=128 缓存错位</text>
-
-        <!-- Bottom: Why it fails for mainstream hybrids -->
-        <rect x="16" y="182" width="648" height="134" rx="10" fill="var(--surface)" stroke="var(--zombie-border)" stroke-width="1.5"/>
-        <text x="32" y="206" font-size="13.5" font-weight="800" fill="var(--zombie)">为什么 Bounded Replay 救不了主流 Hybrid 家族？</text>
-        <rect x="32" y="220" width="298" height="82" rx="8" fill="var(--linear-soft)" stroke="var(--linear-border)"/>
-        <text x="46" y="242" font-size="12.5" font-weight="700" fill="var(--linear)">Linear / GDN / KDA / Mamba（长程递推）</text>
-        <text x="46" y="262" font-size="12" fill="var(--text)">状态 S_t = f(S_{t-1}, x_t) 依赖完整历史，</text>
-        <text x="46" y="280" font-size="12" fill="var(--text)">无法局部重放恢复！丢锚点 = 从上一个点</text>
-        <text x="46" y="295" font-size="12" fill="var(--zombie)" font-weight="700">甚至 token 0 全量重算。</text>
-
-        <rect x="348" y="220" width="300" height="82" rx="8" fill="var(--swa-soft)" stroke="var(--swa-border)"/>
-        <text x="362" y="242" font-size="12.5" font-weight="700" fill="var(--swa)">大窗口 / 高占比 SWA（W = 1024 ~ 8192）</text>
-        <text x="362" y="262" font-size="12" fill="var(--text)">跨 L 层精确恢复的感受野扩张：</text>
-        <text x="362" y="281" font-size="12" fill="var(--text)" class="mono" font-weight="700">R_exact = 1 + L · (W - 1)</text>
-        <text x="362" y="297" font-size="11.5" fill="var(--text-secondary)">Gemma-4 / Gemma-2 / Llama-4 必须缓存 SWA</text>
-      </svg>
-    `
+      <figure class="lru-example paper-map">
+        <figcaption>新请求 B 命中 1,024 个 token，哪段需要重算？</figcaption>
+        <div class="paper-step">
+          <h4>前缀可以共享，每个请求另有自己的短窗</h4>
+          <div class="paper-pair">
+            <div class="paper-block" data-kind="full"><strong>共享前缀</strong><span>主 KV 和索引键</span></div>
+            <div class="paper-block" data-kind="swa"><strong>B 的编码器 SWA 窗口</strong><span>待填最近 128 个 token</span></div>
+          </div>
+        </div>
+        <div class="paper-step">
+          <h4>B 接着计算的位置</h4>
+          <div class="paper-replay">
+            <div class="paper-block" data-kind="full"><strong>1–896</strong><span>直接复用</span></div>
+            <span class="paper-arrow" aria-hidden="true">→</span>
+            <div class="paper-block" data-kind="swa"><strong>897–1,024</strong><span>重算并填好窗口</span></div>
+            <span class="paper-arrow" aria-hidden="true">→</span>
+            <div class="paper-block"><strong>1,025 起</strong><span>处理新输入</span></div>
+          </div>
+        </div>
+      </figure>`
   }
 ];
 
@@ -593,13 +479,6 @@ function initSchemeGroup(group) {
           <span class="pill"></span>
         </div>
         <div class="scheme-diagram"></div>
-        <div class="scheme-legend">
-          <span class="legend-item"><span class="swatch" style="background:var(--full);"></span>Full KV（有效可达）</span>
-          <span class="legend-item"><span class="swatch" style="background:var(--linear);"></span>Linear/GDN 状态槽</span>
-          <span class="legend-item"><span class="swatch" style="background:var(--swa);"></span>SWA 滑窗 KV</span>
-          <span class="legend-item"><span class="swatch zombie-pat"></span>失效滞留 Full KV（不可达）</span>
-          <span class="legend-item"><span class="swatch" style="background:var(--tomb);"></span>内部墓碑 / 提前释放</span>
-        </div>
       </div>
       <div class="card card-pad info-stack"></div>
     </div>
@@ -651,7 +530,7 @@ function renderSchemePanel(panel, s) {
       <p>${s.phys}</p>
     </div>
     <div class="info-box">
-      <h4>逻辑淘汰策略</h4>
+      <h4>${s.group === 'papers' ? '缓存回收与复用' : '逻辑淘汰策略'}</h4>
       <p>${s.logic}</p>
     </div>
     <div class="info-box">

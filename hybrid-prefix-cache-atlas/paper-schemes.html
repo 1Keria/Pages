@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>论文与模型特化方案 · Hybrid Prefix Cache Atlas</title>
-  <link rel="stylesheet" href="atlas.css" />
+  <link rel="stylesheet" href="atlas.css?v=457c5ef1c4" />
 </head>
 <body data-page="schemes-papers">
   <header class="topbar"></header>
@@ -13,14 +13,14 @@
       <div class="sec-head">
         <div>
           <h1 id="schemes-papers-title">论文与模型特化方案</h1>
-          <p class="sec-desc">Jenga 研究不同尺寸的缓存页如何共享显存。FlashStates 研究按重算代价保留状态检查点，这里用受它启发的 SGLang <code>state_cost</code> 实现说明。DeepSeek V4.1 展示针对模型架构设计的缓存与重放机制。</p>
+          <p class="sec-desc">Jenga 把显存切给不同大小的缓存页，FlashStates 决定哪些前缀状态值得保留，DeepSeek V4.1 的短窗重放则展示如何从已缓存的长前缀继续计算。</p>
         </div>
       </div>
     </section>
     <nav class="page-pager" id="pagePager" aria-label="子页面翻页导航"></nav>
   </main>
-  <script src="atlas-navigation.js"></script>
-  <script src="schemes.js"></script>
+  <script src="atlas-navigation.js?v=64bf6cbbe6"></script>
+  <script src="schemes.js?v=b82df2c369"></script>
   <script>initAtlasNavigation();</script>
 </body>
 </html>
