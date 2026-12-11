@@ -217,28 +217,39 @@ const SCHEMES = [
     ],
     flaws: ['Full 淘汰整叶时会一并释放叶上仍驻留的窗口。反过来，SWA 可只释放内部节点的窗口。本次实测中，一个节点释放了 274 个 token 的窗口缓存，Full 仍占显存。'],
     drawDiagram: () => `
-      <figure class="dynamic-pool-demo">
-        <figcaption>同一片显存里，怎么分配、怎么淘汰？</figcaption>
-        <p>斜纹是两侧都能申请的空闲显存。图按地址排列，LRU 标出每类最久未用的可淘汰节点。</p>
-        <div class="arena-addresses"><strong>SWA 向右扩展 →</strong><strong>← Full 向左扩展</strong></div>
-        <div class="arena-map" role="img">
-          <div class="arena-strip" aria-hidden="true">
-            <div class="arena-swa-page"><b>S2</b><small data-swa-lru="S2">LRU</small></div>
-            <div class="arena-swa-page" data-edge-page><b data-edge-name>S1</b><small data-swa-lru="S1">LRU</small></div>
-            <div class="arena-gap">空闲</div>
-            <div class="arena-full-pages"></div>
+      <div class="dynamic-pool-demo">
+        <figure class="arena-physical">
+          <figcaption>物理共享 · 两侧怎样分配显存？</figcaption>
+          <p>SWA 每页 100 KiB，Full 每页 10 KiB。中间的斜纹是两侧都能申请的空闲显存。</p>
+          <div class="arena-addresses"><strong>SWA 向右扩展 →</strong><strong>← Full 向左扩展</strong></div>
+          <div class="arena-map" role="img">
+            <div class="arena-strip" aria-hidden="true">
+              <div class="arena-swa-page"><b>S2</b></div>
+              <div class="arena-swa-page" data-edge-page><b data-edge-name>S1</b></div>
+              <div class="arena-gap">空闲</div>
+              <div class="arena-full-pages"></div>
+            </div>
           </div>
-          <div class="arena-full-pin" aria-hidden="true"><b>F1 · LRU</b></div>
-        </div>
-        <div class="arena-counts" aria-hidden="true">
-          <span>SWA <b data-swa-count></b></span><strong data-free-count></strong><span>Full <b data-full-count></b></span>
-        </div>
-        <p class="arena-page-sizes">单卡示例 · SWA 每页 100 KiB，Full 每页 10 KiB</p>
-        <div class="arena-playback">
-          <p data-arena-result aria-live="polite" aria-atomic="true"></p>
-          <button type="button" data-arena-step></button>
-        </div>
-      </figure>`
+          <div class="arena-counts" aria-hidden="true">
+            <span>SWA <b data-swa-count></b></span><strong data-free-count></strong><span>Full <b data-full-count></b></span>
+          </div>
+        </figure>
+        <figure class="arena-eviction">
+          <figcaption>逻辑淘汰 · 缺页时先回收谁？</figcaption>
+          <p>只列当前可淘汰的节点。每行从最近用过排到最久未用，右端是本类的 LRU。</p>
+          <div class="static-banks">
+            ${['Full', 'SWA'].map(name => `
+              <div class="static-bank" data-bank="${name.toLowerCase()}">
+                <div class="static-bank-header"><h4>${name}</h4><span>${name === 'Full' ? '叶节点' : '窗口'}</span></div>
+                <ol class="static-queue" aria-label="${name} 淘汰候选"></ol>
+              </div>`).join('')}
+          </div>
+          <div class="arena-playback">
+            <p data-arena-result aria-live="polite" aria-atomic="true"></p>
+            <button type="button" data-arena-step></button>
+          </div>
+        </figure>
+      </div>`
   },
   {
     id: 'sglang_state_cost',
@@ -497,14 +508,14 @@ function initStaticPools(figure) {
   render();
 }
 
-function initDynamicPool(figure) {
+function initDynamicPool(demo) {
   const capacity = 450; // KiB in the illustrated address range.
   const swaPageSize = 100;
   const fullPageSize = 10;
   const frames = [
     {
       edge: 'S1', fullPages: 10,
-      message: '起初中间空闲 150 KiB。先让 Full 申请 6 页，一共只需 60 KiB。',
+      message: 'Full 接下来要 6 页，共 60 KiB。现有的 150 KiB 空闲够用，两行都无需淘汰。',
       action: '给 Full 分配 6 页'
     },
     {
@@ -514,18 +525,20 @@ function initDynamicPool(figure) {
     },
     {
       edge: null, fullPages: 16,
-      message: 'S1 恰好位于 SWA 边界。它的窗口释放后，中间空闲从 90 增到 190 KiB。Full 页都保留。',
+      message: 'S1 的窗口已回收，S2 成为 SWA 的 LRU。上图的边界退回 1 页，空闲增到 190 KiB，Full 候选都保留。',
       action: '给新请求各分配 1 页'
     },
     {
       edge: '新页', fullPages: 17,
-      message: 'SWA 从左侧取 100 KiB，Full 从右侧取 10 KiB。请求分配完成，中间还剩 80 KiB。',
+      message: '两侧各取 1 页，空闲还剩 80 KiB。新页正被请求使用，两行候选都保持原序。',
       action: '重新演示'
     }
   ];
-  const map = figure.querySelector('.arena-map');
-  const edgePage = figure.querySelector('[data-edge-page]');
-  const button = figure.querySelector('[data-arena-step]');
+  const map = demo.querySelector('.arena-map');
+  const edgePage = demo.querySelector('[data-edge-page]');
+  const button = demo.querySelector('[data-arena-step]');
+  const fullCandidates = ['F6', 'F5', 'F4', 'F3', 'F2', 'F1'];
+  const banks = demo.querySelectorAll('[data-bank]');
   map.style.setProperty('--swa-page', `${100 * swaPageSize / capacity}%`);
   map.style.setProperty('--full-page', `${100 * fullPageSize / capacity}cqw`);
   let index = 0;
@@ -535,20 +548,24 @@ function initDynamicPool(figure) {
     const swaUsed = swaPages * swaPageSize;
     const fullUsed = frame.fullPages * fullPageSize;
     const free = capacity - swaUsed - fullUsed;
-    const swaLru = frame.edge === 'S1' ? 'S1' : 'S2';
     map.style.setProperty('--swa-used', `${100 * swaUsed / capacity}%`);
     map.style.setProperty('--full-used', `${100 * fullUsed / capacity}%`);
     edgePage.classList.toggle('is-free', !frame.edge);
-    edgePage.classList.toggle('is-victim', frame.victim === 'S1');
-    figure.querySelector('[data-edge-name]').textContent = frame.edge || '';
-    figure.querySelectorAll('[data-swa-lru]').forEach(badge => {
-      badge.hidden = badge.dataset.swaLru !== swaLru;
+    demo.querySelector('[data-edge-name]').textContent = frame.edge || '';
+    demo.querySelector('[data-swa-count]').textContent = `${swaPages} 页`;
+    demo.querySelector('[data-free-count]').textContent = `空闲 ${free} KiB`;
+    demo.querySelector('[data-full-count]').textContent = `${frame.fullPages} 页`;
+    map.setAttribute('aria-label', `从低地址到高地址：SWA ${swaPages} 页，空闲 ${free} KiB，Full ${frame.fullPages} 页。`);
+    const swaCandidates = frame.edge === 'S1' ? ['S2', 'S1'] : ['S2'];
+    banks.forEach(bank => {
+      const candidates = bank.dataset.bank === 'full' ? fullCandidates : swaCandidates;
+      bank.querySelector('ol').innerHTML = candidates.map((id, i) => {
+        const tail = i === candidates.length - 1;
+        const victim = id === frame.victim ? ' is-victim' : '';
+        return `<li class="static-slot${victim}"><b>${id}</b>${tail ? '<span class="static-lru">LRU</span>' : ''}</li>`;
+      }).join('');
     });
-    figure.querySelector('[data-swa-count]').textContent = `${swaPages} 页`;
-    figure.querySelector('[data-free-count]').textContent = `空闲 ${free} KiB`;
-    figure.querySelector('[data-full-count]').textContent = `${frame.fullPages} 页`;
-    map.setAttribute('aria-label', `从低地址到高地址：SWA ${swaPages} 页，空闲 ${free} KiB，Full ${frame.fullPages} 页。SWA 的 LRU 候选是 ${swaLru}，Full 的是 F1。`);
-    figure.querySelector('[data-arena-result]').textContent = frame.message;
+    demo.querySelector('[data-arena-result]').textContent = frame.message;
     button.textContent = frame.action;
   }
   button.addEventListener('click', () => {
