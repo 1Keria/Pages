@@ -811,7 +811,6 @@ h2 {
 }
 
 .static-pools {
-  container-type: inline-size;
   margin: 12px 0 0;
   padding: clamp(12px, 2vw, 22px);
   background: var(--surface);
@@ -822,17 +821,21 @@ h2 {
 .static-pools .static-demand { margin: 5px 0 16px; color: var(--text-secondary); }
 .static-banks {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(6px, 1.4vw, 16px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 .static-bank {
   --bank-color: var(--full);
   --bank-fill: var(--full-soft);
   --bank-border: var(--full-border);
+  display: grid;
+  grid-template-columns: clamp(54px, 18%, 82px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   margin: 0;
   padding: clamp(7px, 1.2vw, 14px);
   border: 1px solid var(--bank-border);
-  border-top: 3px solid var(--bank-color);
+  border-inline-start: 3px solid var(--bank-color);
   border-radius: var(--radius-sm);
 }
 .static-bank[data-bank="swa"] {
@@ -840,13 +843,13 @@ h2 {
   --bank-fill: var(--swa-soft);
   --bank-border: var(--swa-border);
 }
-.static-bank-header { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.static-bank-header { display: grid; gap: 2px; }
 .static-bank h4 { margin: 0; font-size: 15px; }
 .static-bank-header span { color: var(--text-secondary); font-size: 12px; }
 .static-queue {
   display: flex;
   gap: 4px;
-  margin: 10px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -871,9 +874,6 @@ h2 {
   background: var(--text);
   color: var(--surface);
   font-size: 11px;
-}
-@container (max-width: 460px) {
-  .static-banks { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .static-slot.is-new { animation: static-slot-arrive 360ms ease-out; }
