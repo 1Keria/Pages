@@ -335,33 +335,32 @@ const SCHEMES = [
     badgeClass: 'swa',
     title: 'SGLang Joint LRU · Full 和 SWA 一起排，最久没用的先回收',
     phys: '和动态池 + LRU 一样，Full 和 SWA 共用一片显存。显存可以整理时，一侧释放的空间也能给另一侧用。',
-    logic: '普通 LRU 先选类型，再从该类挑最久没用的候选。Joint LRU 把可回收的 Full 分支末端和 SWA 窗口放在一起，按上次使用时间选。',
+    logic: 'SGLang 普通 LRU 先选类型。Joint LRU 把 Full 分支末端和 SWA 窗口一起排，最久没用的先回收。若选中 SWA，只释放窗口。空间够用即停。',
     scope: '开启前缀缓存且动态池能整理显存时生效。模型须只有一种 SWA 窗口，且无 Mamba 等状态缓存。',
-    code: ['--radix-eviction-policy joint_lru', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1541-L1585">查看淘汰实现</a>'],
+    code: ['--radix-eviction-policy joint_lru', '<a href="https://github.com/sgl-project/sglang/blob/3d4f0658d19e0db14c20b03f120ba74be814f361/python/sglang/srt/mem_cache/unified_radix_cache.py#L1541-L1585">SGLang 淘汰实现</a>', '<a href="https://github.com/vllm-project/vllm/blob/130bbe3e4d1c9fc0b8c9df8e62b9dfd679c28088/vllm/v1/core/block_pool.py#L673-L708">vLLM 块池取块</a>'],
     flaws: ['如果被回收的 SWA 窗口正好在分叉处，新请求即使找到 Full KV，也可能要回退重算。<a href="sglang-ideal.html#fork-case">看分叉示例</a>'],
     drawDiagram: () => `
       <figure class="lru-example joint-lru-map">
-        <figcaption>两类缓存共用一个淘汰顺序</figcaption>
-        <div class="joint-inputs">
-          <div class="lru-block"><strong>Full KV</strong><span>可回收的分支末端</span></div>
-          <div class="lru-block" data-attention="SWA"><strong>SWA</strong><span>可回收的窗口</span></div>
-        </div>
-        <div class="joint-merge" aria-hidden="true"></div>
-        <div class="joint-order">按上次使用时间排序</div>
-        <ol class="joint-queue" aria-label="回收顺序，从最久未用到最近用过">
-          <li>
-            <div class="lru-block"><strong>Full A</strong><span>5 分钟前</span></div>
-            <div class="joint-outcome"><b>先回收 A</b><span>释放末端的 Full KV 和仍在的 SWA 窗口。</span></div>
-          </li>
-          <li>
-            <div class="lru-block" data-attention="SWA"><strong>SWA B</strong><span>3 分钟前</span></div>
-            <div class="joint-outcome"><b>仍缺空间才回收 B</b><span>只释放窗口，保留 B 的 Full KV。</span></div>
-          </li>
-          <li>
-            <div class="lru-block"><strong>Full C</strong><span>1 分钟前</span></div>
-            <div class="joint-outcome"><b>最后才轮到 C</b><span>空间一旦够用，就停止回收。</span></div>
-          </li>
+        <figcaption>都选中 Full A，前缀 A 的 SWA 会怎样？</figcaption>
+        <p>两边都把可回收的普通 Full 和 SWA 缓存一起排，最久没用的在左。假设前缀 A 的两类缓存都还在显存里。</p>
+        <ol class="lru-queue joint-queue" aria-label="两种引擎各自的候选顺序示例，左侧先回收">
+          <li class="lru-block"><strong>Full A</strong><span>本次选中</span></li>
+          <li class="lru-block" data-attention="SWA"><strong>SWA B</strong></li>
+          <li class="lru-block" data-attention="SWA"><strong>SWA A</strong></li>
         </ol>
+        <div class="joint-branch" aria-hidden="true"></div>
+        <div class="joint-comparison">
+          <section class="joint-engine" aria-labelledby="joint-vllm">
+            <h4 id="joint-vllm">vLLM v1<small>回收选中的块</small></h4>
+            <div class="joint-cache"><strong>Full A</strong><span>释放</span></div>
+            <div class="joint-cache kept"><strong>SWA A</strong><span>本次保留</span></div>
+          </section>
+          <section class="joint-engine" aria-labelledby="joint-sglang">
+            <h4 id="joint-sglang">SGLang Joint LRU<small>回收整个分支末端</small></h4>
+            <div class="joint-cache"><strong>Full A</strong><span>释放</span></div>
+            <div class="joint-cache"><strong>SWA A</strong><span>随末端一起释放</span></div>
+          </section>
+        </div>
       </figure>`
   },
   {
