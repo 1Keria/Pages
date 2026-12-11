@@ -6,7 +6,7 @@ const SCHEMES = [
     dot: '#2563eb',
     badge: '共享块池 · 全局 LRU',
     badgeClass: 'full',
-    title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
+    title: 'vLLM v1 · Full 和 SWA 共用一个块池和一条 LRU 队列',
     phys: 'Full 和 SWA 向同一个块池申请、归还整块。块内因对齐空出的字节，要等整块归还后才能重新分配。',
     physDiagram: `
       <figure class="shared-pool-diagram">
@@ -587,13 +587,12 @@ function renderSchemePanel(panel, s) {
   const badge = panel.querySelector('.pill');
   badge.textContent = s.badge;
   badge.className = 'pill ' + s.badgeClass;
-  panel.querySelector('.scheme-diagram').innerHTML = s.drawDiagram();
+  panel.querySelector('.scheme-diagram').innerHTML = (s.physDiagram || '') + s.drawDiagram();
 
   panel.querySelector('.info-stack').innerHTML = `
     <div class="info-box">
       <h4>物理显存机制</h4>
       <p>${s.phys}</p>
-      ${s.physDiagram || ''}
     </div>
     <div class="info-box">
       <h4>逻辑淘汰策略</h4>
