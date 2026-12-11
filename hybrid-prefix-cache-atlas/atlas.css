@@ -717,6 +717,37 @@ h2 {
 }
 .lru-allocation strong { display: block; color: var(--text); }
 
+.fragmentation-diagram {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.fragmentation-diagram figcaption,
+.fragmentation-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.fragmentation-diagram figcaption { font-weight: 600; }
+.fragmentation-bar {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  height: 28px;
+  margin: 8px 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.fragmentation-used { background: var(--full); }
+.fragmentation-padding {
+  background: repeating-linear-gradient(135deg, var(--tomb-soft) 0 5px, var(--tomb) 5px 7px);
+}
+.fragmentation-labels { font-size: 12px; }
+
 .info-stack {
   display: flex;
   flex-direction: column;

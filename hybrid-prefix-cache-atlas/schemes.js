@@ -8,6 +8,17 @@ const SCHEMES = [
     badgeClass: 'full',
     title: 'vLLM v1 · Full 和 SWA 共用一条 LRU 队列',
     phys: 'Full 和 SWA 共用固定大小的显存块。若 6 KiB 的 KV 对齐后占用 8 KiB，剩余 2 KiB 在块归还前无法另用，形成<strong>块内碎片</strong>。',
+    physDiagram: `
+      <figure class="fragmentation-diagram">
+        <figcaption>一个物理块 <strong>8 KiB</strong></figcaption>
+        <div class="fragmentation-bar" aria-hidden="true">
+          <span class="fragmentation-used"></span><span class="fragmentation-padding"></span>
+        </div>
+        <div class="fragmentation-labels">
+          <span><b>6 KiB</b> 有效 KV</span>
+          <span><b>2 KiB</b> 块内碎片</span>
+        </div>
+      </figure>`,
     logic: '两类普通缓存块按 LRU 混排，闲置最久的块先回收。',
     scope: '图中只画已缓存、当前没有请求占用的普通块。',
     code: ['block_pool.py · get_new_blocks'],
@@ -553,6 +564,7 @@ function renderSchemePanel(panel, s) {
     <div class="info-box">
       <h4>物理显存机制</h4>
       <p>${s.phys}</p>
+      ${s.physDiagram || ''}
     </div>
     <div class="info-box">
       <h4>逻辑淘汰策略</h4>
