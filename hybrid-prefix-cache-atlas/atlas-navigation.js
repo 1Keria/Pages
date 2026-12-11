@@ -93,14 +93,19 @@ function initAtlasNavigation({ onLeavePage, onThemeChange } = {}) {
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
-    document.title = target === pages[0]
-      ? 'Hybrid Prefix Cache Atlas · 异构注意力前缀缓存图解与实证'
-      : `${target.name} · Hybrid Prefix Cache Atlas`;
-    const i = pages.indexOf(target);
-    document.getElementById('pagePager').innerHTML = `
-      ${pagerLink(pages[i - 1], i - 1, false)}
-      <span class="pager-indicator">第 ${i + 1} / ${pages.length} 页 · ${target.name}</span>
-      ${pagerLink(pages[i + 1], i + 1, true)}`;
+    if (!standalonePage) {
+      document.title = target === pages[0]
+        ? 'Hybrid Prefix Cache Atlas · 异构注意力前缀缓存图解与实证'
+        : `${target.name} · Hybrid Prefix Cache Atlas`;
+    }
+    const pager = document.getElementById('pagePager');
+    if (pager) {
+      const i = pages.indexOf(target);
+      pager.innerHTML = `
+        ${pagerLink(pages[i - 1], i - 1, false)}
+        <span class="pager-indicator">第 ${i + 1} / ${pages.length} 页 · ${target.name}</span>
+        ${pagerLink(pages[i + 1], i + 1, true)}`;
+    }
 
     if (!standalonePage && backgroundAnchors.includes(hash)) {
       document.getElementById(hash).scrollIntoView({ behavior: 'smooth', block: 'start' });

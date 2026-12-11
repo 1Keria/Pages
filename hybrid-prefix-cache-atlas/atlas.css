@@ -620,6 +620,7 @@ h2 {
   gap: 7px;
 }
 .tab-btn:hover { border-color: var(--border-strong); color: var(--text); }
+.tab-strip a.tab-btn { text-decoration: none; }
 .tab-btn.active {
   background: var(--text);
   color: var(--bg);
@@ -990,6 +991,55 @@ h2 {
   .arena-swa-page { transition: transform 380ms ease-in-out; }
   .arena-full-pages { transition: width 380ms ease-in-out; }
   .arena-gap { transition: left 380ms ease-in-out, right 380ms ease-in-out; }
+}
+
+.ideal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.ideal-window { margin: 0; }
+.ideal-window figcaption, .ideal-methods h2, .ideal-budget h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.ideal-window p, .ideal-methods p, .ideal-budget p { margin: 6px 0 0; color: var(--text-secondary); }
+.ideal-rails { margin: 20px 0 12px; display: grid; gap: 10px; }
+.ideal-rail { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 6px; align-items: center; }
+.ideal-tokens { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+.ideal-token {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 4px;
+  border: 1px solid var(--full-border);
+  background: var(--full-soft);
+  font: 600 14px var(--mono);
+}
+[data-ideal-row="swa"] .ideal-token { background: var(--swa-soft); border-color: var(--swa-border); }
+[data-ideal-row="swa"] .ideal-token.is-released {
+  background: repeating-linear-gradient(135deg, var(--bg-subtle) 0 5px, var(--border) 5px 6px);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+}
+.ideal-window [data-ideal-state] { color: var(--text); }
+.ideal-window button { margin-top: 8px; }
+.ideal-window .ideal-takeaway { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+.ideal-methods { display: grid; gap: 12px; }
+.ideal-budget { margin: 16px 0 0; }
+.ideal-budget table { margin: 14px 0; }
+.ideal-budget tbody th { background: var(--surface); white-space: normal; }
+.ideal-budget .ideal-sources { margin-top: 10px; font-size: 12px; }
+.ideal-sources a { color: var(--full); }
+@media (max-width: 800px) {
+  .ideal-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .ideal-layout .card-pad, .ideal-budget { padding: 12px; }
+  .ideal-rail { grid-template-columns: 1fr; gap: 3px; }
+  .ideal-tokens { gap: 2px; }
+  .ideal-token { min-height: 30px; font-size: 12px; }
+  .ideal-budget th, .ideal-budget td { padding: 6px 3px; }
 }
 
 .info-stack {

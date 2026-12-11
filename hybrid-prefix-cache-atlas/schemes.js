@@ -260,6 +260,13 @@ const SCHEMES = [
       </div>`
   },
   {
+    id: 'sglang_ideal',
+    group: 'engine',
+    short: 'SGLang 理想场景',
+    dot: '#0284c7',
+    file: 'sglang-ideal.html'
+  },
+  {
     id: 'sglang_state_cost',
     group: 'papers',
     short: 'FlashStates (state_cost)',
@@ -583,6 +590,16 @@ function initDynamicPool(demo) {
   render();
 }
 
+function schemeControl(scheme, panelId) {
+  const label = `<span class="tab-dot" style="background:${scheme.dot}"></span>${scheme.short}`;
+  if (panelId && !scheme.file) {
+    return `<button class="tab-btn" data-scheme="${scheme.id}" type="button" aria-controls="${panelId}">${label}</button>`;
+  }
+  const href = scheme.file || `engine-schemes.html?scheme=${scheme.id}`;
+  const current = !panelId && scheme.file && new URL(href, location.href).pathname === location.pathname;
+  return `<a class="tab-btn${current ? ' active' : ''}" href="${href}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
+}
+
 function initSchemeGroup(group) {
   const schemes = SCHEMES.filter(s => s.group === group.dataset.schemeGroup);
   group.insertAdjacentHTML('beforeend', `
@@ -609,12 +626,9 @@ function initSchemeGroup(group) {
   controls.setAttribute('aria-labelledby', group.getAttribute('aria-labelledby'));
   const panel = group.querySelector('.arch-layout');
   panel.id = group.id + '-panel';
-  controls.innerHTML = schemes.map(s => `
-    <button class="tab-btn" data-scheme="${s.id}" type="button" aria-controls="${panel.id}">
-      <span class="tab-dot" style="background:${s.dot}"></span>${s.short}
-    </button>
-  `).join('');
+  controls.innerHTML = schemes.map(s => schemeControl(s, panel.id)).join('');
 
+  const panelSchemes = schemes.filter(s => !s.file);
   const buttons = controls.querySelectorAll('button');
   function selectScheme(scheme) {
     buttons.forEach(button => {
@@ -626,14 +640,19 @@ function initSchemeGroup(group) {
   }
   const url = new URL(window.location.href);
   buttons.forEach((button, i) => button.addEventListener('click', () => {
-    selectScheme(schemes[i]);
+    const scheme = panelSchemes[i];
+    selectScheme(scheme);
     if (url.protocol === 'http:' || url.protocol === 'https:') {
-      url.searchParams.set('scheme', schemes[i].id);
+      url.searchParams.set('scheme', scheme.id);
+      window.history.replaceState(null, '', url);
+    } else if (url.protocol === 'file:') {
+      url.hash = 'scheme=' + scheme.id;
       window.history.replaceState(null, '', url);
     }
   }));
-  const requested = schemes.find(s => s.id === url.searchParams.get('scheme'));
-  selectScheme(requested || schemes.find(s => s.id === group.dataset.initialScheme) || schemes[0]);
+  const fileSelection = url.protocol === 'file:' && new URLSearchParams(url.hash.slice(1)).get('scheme');
+  const requested = panelSchemes.find(s => s.id === (fileSelection || url.searchParams.get('scheme')));
+  selectScheme(requested || panelSchemes.find(s => s.id === group.dataset.initialScheme) || panelSchemes[0]);
 }
 
 function renderSchemePanel(panel, s) {
@@ -673,4 +692,10 @@ function renderSchemePanel(panel, s) {
   if (dynamicPool) initDynamicPool(dynamicPool);
 }
 
-initSchemeGroup(document.querySelector('[data-scheme-group]'));
+const schemeGroup = document.querySelector('[data-scheme-group]');
+if (schemeGroup) initSchemeGroup(schemeGroup);
+
+const engineSubnav = document.querySelector('[data-engine-subnav]');
+if (engineSubnav) {
+  engineSubnav.innerHTML = SCHEMES.filter(s => s.group === 'engine').map(s => schemeControl(s)).join('');
+}
